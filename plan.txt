@@ -1,3 +1,5 @@
 Jordan Scales
 
-No plan published yet.
+[x] learn about plan files
+[x] publish a finger-srv implementation
+[ ] come up with a plan
