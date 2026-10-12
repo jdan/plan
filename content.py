@@ -14,4 +14,7 @@ def validate(data: bytes) -> bytes:
     for char in text:
         if char not in "\n\t" and unicodedata.category(char).startswith("C"):
             raise ValueError("plan.txt contains a control or invisible formatting character")
-    return (text.rstrip("\n") + "\n").encode("utf-8")
+    normalized = (text.rstrip("\n") + "\n").encode("utf-8")
+    if len(normalized) > MAX_BYTES:
+        raise ValueError("plan.txt including its final newline must be at most 64 KiB")
+    return normalized

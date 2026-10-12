@@ -46,6 +46,13 @@ class ContentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(b"a" * (MAX_BYTES + 1))
 
+    def test_size_boundary_after_normalization(self):
+        valid = b"a" * (MAX_BYTES - 1) + b"\n"
+        self.assertEqual(validate(valid), valid)
+        self.assertEqual(validate(valid[:-1]), valid)
+        with self.assertRaises(ValueError):
+            validate(b"a" * MAX_BYTES)
+
 
 class ResponseTests(unittest.TestCase):
     def setUp(self):
