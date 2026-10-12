@@ -25,7 +25,7 @@ keep detailed Markdown notes, and leave room for playful features later.
 
 ### Verification
 
-See the deployment result added below after actual installation and testing.
+Deployment and public checks completed successfully; results are recorded below.
 The test suite covers text validation, malformed and forwarded requests, blank
 and named requests, connection close/timeout/concurrency bounds, content refresh,
 atomic publication, private-repository Git hooks, rejected invalid pushes,
@@ -42,3 +42,31 @@ rejected branch deletion, rejected symlinks, and not executing pushed code.
 - Per-address connection limits if observed traffic warrants them.
 
 Keep the public text pleasant and the publishing workflow boring.
+
+### Deployment result
+
+- Created the local repository at `/Users/jdan/Projects/plan`, branch `main`.
+- Installed the reviewed server and publisher under `/opt/plan` on Hetzner.
+- Enabled `plan-finger.service`; runs as a dynamic non-root user on IPv4 TCP 79.
+- Created private `/srv/plan/repo.git` and restricted `plan-git` SSH access.
+- Configured local `publish` remote and tracking, so plain `git push` works.
+- Published the placeholder through the real SSH/Git hook pipeline.
+- Added only Netlify A record `plan.jordanscales.com -> 204.168.228.117`, TTL
+  3600, record ID `6accdab206114af3458ad0d9`.
+- Compared all 76 pre-existing DNS records after the change: all unchanged.
+- DNS resolved correctly through public resolvers and the native Finger client.
+- External TCP tests from the Mac confirmed blank, `plan`, and `/W me` queries
+  return the intended text with CRLF line endings and connection closure.
+- External `root` query returned no account details; forwarding was denied.
+- Attempting `id` over the publishing SSH account was denied. Git fetch worked.
+- Main website remained on Netlify and returned HTTP 200.
+- 26 automated tests passed locally (Python 3.14) and on Ubuntu (Python 3.12).
+- Added a normalization-size boundary test during review: a final newline cannot
+  make a supposedly valid published file exceed the server's read limit.
+- Server code was deliberately redeployed after that fix. Content pushes remain
+  independent of code deployment and do not restart the service.
+- No packages installed on the server, no other services changed, no firewall
+  changes, no apex DNS changes, no GitHub repository, and no HTTPS mirror yet.
+
+The public content is still just `Jordan Scales` and `No plan published yet.`.
+Jordan can now replace that file and publish an actual first plan at will.
