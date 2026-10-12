@@ -29,8 +29,23 @@ Look for `Published plan.txt` in the push output. A push can be accepted even if
 the subsequent publish step fails: see [operations](docs/operations.md) for repair.
 
 The initial text is intentionally a placeholder; replace it when you're ready.
-The repository is not on GitHub and is accessible only with the publishing SSH
-key. Only `plan.txt` is served; docs and Git history are not public endpoints.
+A private GitHub copy lives at [jdan/plan](https://github.com/jdan/plan).
+Only `plan.txt` is served by Finger; docs and Git history are not public endpoints.
+The Hetzner repository remains accessible only with the publishing SSH key.
+
+## Private GitHub copy
+
+The `origin` remote points to private `jdan/plan`; `publish` points to Hetzner.
+On this machine, plain `git push` still publishes to Hetzner. To also sync the
+current branch to GitHub, run:
+
+```sh
+git push origin main
+```
+
+GitHub pushes do not publish the plan or deploy server code. There is no automatic
+sync between the two remotes. A clone made from GitHub pushes to GitHub by default;
+add the `publish` remote separately if you want to publish from that clone.
 
 ## Another computer
 

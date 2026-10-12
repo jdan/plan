@@ -67,9 +67,11 @@ the network service can only read the public file. Root administrative access
 remains a separate workflow.
 
 The initial server repository receives the full project history, not only the
-text file, but none of that history is exposed by Finger. Add an offsite backup
-later if desired. A laptop plus the same Hetzner machine isn't a comprehensive
-backup strategy.
+text file, but none of that history is exposed by Finger. A private offsite copy
+is now hosted at `https://github.com/jdan/plan` as the local `origin` remote.
+Synchronization is explicit (`git push origin main`), not automatic; plain
+`git push` on the original checkout still targets Hetzner. GitHub has no deployment
+workflow or production SSH credentials.
 
 ## References
 

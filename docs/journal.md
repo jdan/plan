@@ -70,3 +70,14 @@ Keep the public text pleasant and the publishing workflow boring.
 
 The public content is still just `Jordan Scales` and `No plan published yet.`.
 Jordan can now replace that file and publish an actual first plan at will.
+
+## 2026-10-12 — private GitHub repository
+
+At Jordan's request, added a private offsite repository at
+`https://github.com/jdan/plan`, configured locally as `origin`. Pushed main and
+its existing project history. Updated the README and operational notes.
+
+The `publish` remote, main's tracking branch, and `remote.pushDefault=publish`
+are unchanged: a plain push still publishes to Hetzner. GitHub synchronization
+is explicit with `git push origin main`; it does not publish or deploy code.
+No GitHub Actions workflows, production secrets, or public repository were added.

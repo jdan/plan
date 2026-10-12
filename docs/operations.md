@@ -88,14 +88,24 @@ desired old plan, then push it. Non-fast-forward pushes are disabled.
 ## Backup
 
 The local repository and server bare repository both have version history.
+There is also a private GitHub repository at `https://github.com/jdan/plan`,
+configured as `origin` on the original checkout. Sync it explicitly:
+
+```sh
+git push origin main
+```
+
+`remote.pushDefault` remains `publish`, and `main` still tracks `publish/main`: plain
+`git push` retains its existing live-publishing behavior. GitHub pushes are backup
+only; there is no CI deployment or automatic synchronization between remotes.
 For an additional private offline copy:
 
 ```sh
 git bundle create /path/to/private-backup/plan.bundle --all
 ```
 
-Store it somewhere separate from both the laptop and Hetzner. There is no public
-GitHub repository by default. Do not add secrets to Git history.
+Store it somewhere separate from both the laptop and Hetzner. Keep the GitHub
+repository private. Do not add secrets to Git history.
 
 ## Disable / remove
 
