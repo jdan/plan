@@ -10,37 +10,43 @@ case "$key" in
 esac
 [ "$(printf '%s\n' "$key" | wc -l)" -eq 1 ] || { echo 'Expected exactly one key line.' >&2; exit 1; }
 base=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-command -v git >/dev/null
 command -v python3 >/dev/null
+command -v docker >/dev/null
+
 if ! id plan-git >/dev/null 2>&1; then
     useradd --system --create-home --home-dir /srv/plan --shell /bin/sh plan-git
 fi
 install -d -o root -g root -m 755 /opt/plan
-install -o root -g root -m 644 "$base/server.py" "$base/publish.py" /opt/plan/
-install -o root -g root -m 755 "$base/deploy/git-access.sh" /opt/plan/git-access.sh
+install -o root -g root -m 644 "$base/server.py" "$base/publish.py" "$base/web.py" /opt/plan/
+install -o root -g root -m 755 "$base/deploy/plan-web.sh" /opt/plan/
 install -d -o root -g root -m 755 /srv/plan
-install -d -o plan-git -g plan-git -m 755 /srv/plan/public
-if [ ! -d /srv/plan/repo.git ]; then
-    install -d -o plan-git -g plan-git -m 700 /srv/plan/repo.git
-    runuser -u plan-git -- git init --bare --initial-branch=main /srv/plan/repo.git
+install -d -o plan-git -g plan-git -m 755 /srv/plan/public /srv/plan/public/archive
+
+# Migration from Git push-to-publish (2026-12): keep a root-only backup of the
+# old repository, then retire it. Safe to repeat.
+if [ -d /srv/plan/repo.git ]; then
+    tar -czf "/root/plan-repo-backup-$(date -u +%Y%m%d%H%M%S).tar.gz" -C /srv/plan repo.git
+    rm -rf /srv/plan/repo.git
 fi
-runuser -u plan-git -- git --git-dir=/srv/plan/repo.git config receive.denyNonFastForwards true
-install -o root -g root -m 755 "$base/deploy/pre-receive" "$base/deploy/post-receive" /srv/plan/repo.git/hooks/
-# Keep the forced-key configuration owned by root, not the publishing account.
+rm -f /opt/plan/git-access.sh /opt/plan/content.py
+
+# The publishing key can only run the publisher, which reads the plan on stdin.
+# Keep this configuration owned by root, not the publishing account.
 install -d -o root -g root -m 755 /srv/plan/.ssh
-printf 'restrict,command="/opt/plan/git-access.sh" %s\n' "$key" > /srv/plan/.ssh/authorized_keys
+printf 'restrict,command="/usr/bin/python3 -I -B /opt/plan/publish.py" %s\n' "$key" > /srv/plan/.ssh/authorized_keys
 chown root:root /srv/plan/.ssh/authorized_keys
 chmod 644 /srv/plan/.ssh/authorized_keys
-if [ ! -f /srv/plan/public/plan.txt ]; then
-    install -o plan-git -g plan-git -m 644 "$base/plan.txt" /srv/plan/public/plan.txt
-fi
-# Migration from the long-running asyncio service (2026-12); safe to repeat.
+
+# Migration from the long-running asyncio Finger service (2026-12); safe to repeat.
 if [ -f /etc/systemd/system/plan-finger.service ]; then
     systemctl disable --now plan-finger.service
-    rm -f /etc/systemd/system/plan-finger.service /opt/plan/content.py
+    rm -f /etc/systemd/system/plan-finger.service
 fi
-install -o root -g root -m 644 "$base/deploy/plan-finger.socket" "$base/deploy/plan-finger@.service" /etc/systemd/system/
+install -o root -g root -m 644 "$base/deploy/plan-finger.socket" "$base/deploy/plan-finger@.service" \
+    "$base/deploy/plan-archive.service" "$base/deploy/plan-archive.timer" /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable plan-finger.socket
-systemctl restart plan-finger.socket
-systemctl --no-pager status plan-finger.socket
+systemctl enable plan-finger.socket plan-archive.timer
+systemctl restart plan-finger.socket plan-archive.timer
+
+sh /opt/plan/plan-web.sh
+systemctl --no-pager status plan-finger.socket plan-archive.timer

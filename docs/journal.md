@@ -120,3 +120,34 @@ After a code review, removed redundant layers while keeping the security model.
   normal and timed-out connections left zero journal lines and no units.
 - Not exercised in production: the "Plan temporarily unavailable" error path
   (covered by local tests only).
+
+## 2026-12-02 — ~/.plan, publish on save, daily web archive
+
+Jordan's requirements: `finger @plan.jordanscales.com` shows `~/.plan` from the
+Mac, synced by Neovim on save; no extra Finger names needed; a small web page at
+`https://plan.jordanscales.com/archive/2026/12/01` shows that date's plan;
+snapshot at 23:59 New York time on the server for now (maybe Git later).
+
+### Decisions
+
+1. Publish over `ssh plan-git@hetzner` with the text on stdin, not rsync. The
+   forced command validates before replacing the live file, so a rejected save
+   reports the error in Neovim instead of failing silently after upload.
+2. Publish on save via a background Neovim autocmd, reversing the earlier "no
+   publish-on-save" rule at Jordan's request. Every save is live immediately.
+3. Retire Git push-to-publish: hooks, the Git-only access script, and
+   `/srv/plan/repo.git` (backed up to `/root` first; its main matched local
+   `5753916`). The plan is no longer in this repository. A future Git workflow
+   can pipe the file to the same publisher from a hook.
+4. Archive every day at 23:59 America/New_York, even if unchanged, so every
+   date has a page. `AccuracySec=1s` because the default 1-minute accuracy could
+   run after midnight and file it under the next day. No catch-up runs.
+5. Web: one stdlib `web.py` in a `python:3.12-alpine` container behind the
+   existing kamal-proxy, like the host's other sites. `/` is the live plan;
+   only real dates map to archive files; today 404s until 23:59.
+6. Finger is unchanged.
+
+### Future ideas (not implemented)
+
+- An `/archive` index page listing dates.
+- Moving snapshots to Git commits pushed from the Mac.

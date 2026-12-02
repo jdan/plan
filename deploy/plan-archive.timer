@@ -1,0 +1,10 @@
+[Unit]
+Description=Archive the live plan at 23:59 New York time
+
+[Timer]
+OnCalendar=*-*-* 23:59:00 America/New_York
+# The default 1-minute accuracy could push the run past midnight (wrong day).
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

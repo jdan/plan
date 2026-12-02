@@ -3,7 +3,7 @@
 
 systemd's plan-finger.socket (Accept=yes) listens on TCP 79 and starts one copy
 per connection. The file was validated by publish.py, its only writer.
-Locally: printf 'plan\\r\\n' | python3 server.py [plan.txt]
+Locally: printf 'plan\\r\\n' | python3 server.py [~/.plan]
 """
 
 from pathlib import Path
@@ -24,5 +24,5 @@ def response(query: bytes, plan: Path) -> bytes:
 
 
 if __name__ == "__main__":
-    plan = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_name("plan.txt")
+    plan = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / ".plan"
     sys.stdout.buffer.write(response(sys.stdin.buffer.readline(256), plan))

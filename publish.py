@@ -1,72 +1,76 @@
 #!/usr/bin/env python3
-"""Validate a committed plan, or atomically publish the current main branch."""
+"""Publish the plan from stdin, or archive the live plan under today's date.
+
+Production runs this as plan-git's forced SSH command (publish) and from
+plan-archive.timer at 23:59 New York time (--archive).
+"""
 
 import argparse
-import fcntl
+import datetime
 import os
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import unicodedata
+from zoneinfo import ZoneInfo
 
 MAX_BYTES = 64 * 1024
+TIMEZONE = ZoneInfo("America/New_York")
 
 
 def validate(data: bytes) -> bytes:
     """Return the normalized public text, or raise if it is unsafe to serve."""
     text = data.decode("utf-8").replace("\r\n", "\n")
     if not text.strip():
-        raise ValueError("plan.txt must not be empty")
+        raise ValueError("plan must not be empty")
     for char in text:
         if char not in "\n\t" and unicodedata.category(char).startswith("C"):
-            raise ValueError("plan.txt contains a control or invisible formatting character")
+            raise ValueError("plan contains a control or invisible formatting character")
     normalized = (text.rstrip("\n") + "\n").encode("utf-8")
     if len(normalized) > MAX_BYTES:
-        raise ValueError("plan.txt including its final newline must be at most 64 KiB")
+        raise ValueError("plan including its final newline must be at most 64 KiB")
     return normalized
 
 
-def committed_plan(repo: Path, revision: str) -> bytes:
-    # `cat-file blob` refuses trees and submodules. A symlink is just a blob
-    # holding its target path, so it is published as that text, never followed.
-    spec = f"{revision}:plan.txt"
-    return validate(subprocess.check_output(["git", "--git-dir", str(repo), "cat-file", "blob", spec]))
+def write_atomic(path: Path, data: bytes):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=".plan-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as target:
+            target.write(data)
+            target.flush()
+            os.fsync(target.fileno())
+            os.fchmod(target.fileno(), 0o644)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
 
 
-def publish(repo: Path, output: Path):
-    output.mkdir(parents=True, exist_ok=True)
-    # Serialize concurrent pushes, then resolve main *inside* the lock so an older
-    # hook cannot overwrite a newer publication. Never execute pushed code.
-    with (output / ".publish.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        data = committed_plan(repo, "refs/heads/main")
-        fd, temporary = tempfile.mkstemp(prefix=".plan-", dir=output)
-        try:
-            with os.fdopen(fd, "wb") as target:
-                target.write(data)
-                target.flush()
-                os.fsync(target.fileno())
-                os.fchmod(target.fileno(), 0o644)
-            os.replace(temporary, output / "plan.txt")
-        finally:
-            if os.path.exists(temporary):
-                os.unlink(temporary)
-    print("Published plan.txt (no service restart needed).", flush=True)
+def publish(public: Path, data: bytes):
+    write_atomic(public / "plan.txt", validate(data))
+
+
+def archive(public: Path, now: datetime.datetime | None = None) -> Path:
+    day = (now or datetime.datetime.now(TIMEZONE)).astimezone(TIMEZONE).date()
+    target = public / "archive" / f"{day:%Y}" / f"{day:%m}" / f"{day:%d}.txt"
+    write_atomic(target, (public / "plan.txt").read_bytes())
+    return target
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo", type=Path, default=Path("/srv/plan/repo.git"))
-    parser.add_argument("--output-dir", type=Path, default=Path("/srv/plan/public"))
-    parser.add_argument("--check", metavar="REVISION")
+    parser.add_argument("--public-dir", type=Path, default=Path("/srv/plan/public"))
+    parser.add_argument("--archive", action="store_true", help="copy the live plan to archive/YYYY/MM/DD.txt")
     args = parser.parse_args()
+    os.umask(0o022)
     try:
-        if args.check:
-            committed_plan(args.repo, args.check)
+        if args.archive:
+            print(f"Archived {archive(args.public_dir)}")
         else:
-            publish(args.repo, args.output_dir)
-    except (ValueError, UnicodeError, OSError, subprocess.CalledProcessError) as error:
+            # Bounded read; validate() enforces the real 64 KiB limit.
+            publish(args.public_dir, sys.stdin.buffer.read(4 * MAX_BYTES))
+    except (ValueError, UnicodeError, OSError) as error:
         print(f"Plan publication failed: {error}", file=sys.stderr)
         return 1
     return 0

@@ -1,15 +1,27 @@
 from contextlib import redirect_stderr
+import datetime
 import io
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+import urllib.error
+import urllib.request
 
-from publish import MAX_BYTES, validate
+from publish import MAX_BYTES, TIMEZONE, archive, validate
 from server import response
+from web import make_server, resolve
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class TempDir(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.public = Path(temp.name)
 
 
 class ContentTests(unittest.TestCase):
@@ -23,7 +35,7 @@ class ContentTests(unittest.TestCase):
         self.assertEqual(validate(b"one\r\ntwo\r\n\n"), b"one\ntwo\n")
 
     def test_controls_and_invisible_text_rejected(self):
-        for text in ["\x1b[31mred", "hello\x00", "a\rb", "\x7f", "\x85", "a\u202eb", "a\u200bb"]:
+        for text in ["\x1b[31mred", "hello\x00", "a\rb", "\x7f", "\x85", "a‮b", "a​b"]:
             with self.subTest(text=repr(text)), self.assertRaises(ValueError):
                 validate(text.encode())
 
@@ -39,10 +51,6 @@ class ContentTests(unittest.TestCase):
         with self.assertRaises(UnicodeError):
             validate(b"\xff")
 
-    def test_oversized(self):
-        with self.assertRaises(ValueError):
-            validate(b"a" * (MAX_BYTES + 1))
-
     def test_size_boundary_after_normalization(self):
         valid = b"a" * (MAX_BYTES - 1) + b"\n"
         self.assertEqual(validate(valid), valid)
@@ -51,11 +59,52 @@ class ContentTests(unittest.TestCase):
             validate(b"a" * MAX_BYTES)
 
 
-class ServerTests(unittest.TestCase):
+class PublishTests(TempDir):
+    def publish(self, data, *args):
+        return subprocess.run(
+            [sys.executable, "-I", "-B", str(ROOT / "publish.py"), "--public-dir", str(self.public), *args],
+            input=data, capture_output=True, timeout=10,
+        )
+
+    def test_stdin_publishes_atomically(self):
+        self.assertEqual(self.publish(b"First\r\n").returncode, 0)
+        self.assertEqual((self.public / "plan.txt").read_bytes(), b"First\n")
+        self.assertEqual(self.publish(b"Second").returncode, 0)
+        self.assertEqual((self.public / "plan.txt").read_bytes(), b"Second\n")
+        self.assertEqual((self.public / "plan.txt").stat().st_mode & 0o777, 0o644)
+        self.assertEqual([p.name for p in self.public.iterdir()], ["plan.txt"])
+
+    def test_invalid_input_keeps_previous_plan(self):
+        self.publish(b"Good\n")
+        for data in [b"\x1b[2J", b"", b"\xff", b"a" * (10 * MAX_BYTES)]:
+            with self.subTest(data=data[:8]):
+                result = self.publish(data)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(b"Plan publication failed", result.stderr)
+                self.assertEqual((self.public / "plan.txt").read_bytes(), b"Good\n")
+
+    def test_archive_command(self):
+        self.publish(b"Today\n")
+        result = self.publish(b"", "--archive")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        day = datetime.datetime.now(TIMEZONE).date()
+        self.assertEqual((self.public / f"archive/{day:%Y/%m/%d}.txt").read_bytes(), b"Today\n")
+
+    def test_archive_uses_new_york_date(self):
+        (self.public / "plan.txt").write_bytes(b"Late night\n")
+        # 04:30 UTC on Dec 2 is still Dec 1 in New York.
+        now = datetime.datetime(2026, 12, 2, 4, 30, tzinfo=datetime.timezone.utc)
+        self.assertEqual(archive(self.public, now), self.public / "archive/2026/12/01.txt")
+        self.assertEqual((self.public / "archive/2026/12/01.txt").read_bytes(), b"Late night\n")
+
+    def test_archive_without_plan_fails(self):
+        self.assertEqual(self.publish(b"", "--archive").returncode, 1)
+
+
+class FingerTests(TempDir):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.path = Path(self.temp.name) / "plan.txt"
+        super().setUp()
+        self.path = self.public / "plan.txt"
         self.path.write_text("Jordan Scales\n\nTest plan.\n")
         self.expected = b"Jordan Scales\r\n\r\nTest plan.\r\n"
 
@@ -75,103 +124,53 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(response(b"plan\n", self.path), b"Plan temporarily unavailable.\r\n")
 
     def test_stdin_stdout(self):
-        result = subprocess.run(
-            [sys.executable, "-I", "-B", str(ROOT / "server.py"), str(self.path)],
-            input=b"/W me\r\n", capture_output=True, check=True, timeout=10,
-        )
-        self.assertEqual(result.stdout, self.expected)
-
-    def test_overlong_query_is_truncated_and_rejected(self):
-        result = subprocess.run(
-            [sys.executable, "-I", "-B", str(ROOT / "server.py"), str(self.path)],
-            input=b"plan" * 1000 + b"\n", capture_output=True, check=True, timeout=10,
-        )
-        self.assertEqual(result.stdout, b"No such public profile.\r\n")
+        for query, expected in [(b"/W me\r\n", self.expected), (b"plan" * 1000 + b"\n", b"No such public profile.\r\n")]:
+            result = subprocess.run(
+                [sys.executable, "-I", "-B", str(ROOT / "server.py"), str(self.path)],
+                input=query, capture_output=True, check=True, timeout=10,
+            )
+            self.assertEqual(result.stdout, expected)
 
 
-class GitTests(unittest.TestCase):
+class WebTests(TempDir):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
-        self.work = self.root / "work"
-        self.repo = self.root / "repo.git"
-        self.output = self.root / "public"
-        self.git("init", "--initial-branch=main", str(self.work))
-        self.git("init", "--bare", "--initial-branch=main", str(self.repo))
-        self.git("config", "user.name", "Test", cwd=self.work)
-        self.git("config", "user.email", "test@example.invalid", cwd=self.work)
-        self.git("remote", "add", "publish", str(self.repo), cwd=self.work)
-        python = f"'{sys.executable}' '{ROOT / 'publish.py'}' --repo '{self.repo}' --output-dir '{self.output}'"
-        for name in ["pre-receive", "post-receive"]:
-            hook = (ROOT / "deploy" / name).read_text().replace("/usr/bin/python3 /opt/plan/publish.py", python)
-            target = self.repo / "hooks" / name
-            target.write_text(hook)
-            target.chmod(0o755)
+        super().setUp()
+        (self.public / "plan.txt").write_text("Live plan\n")
+        (self.public / "archive/2026/12").mkdir(parents=True)
+        (self.public / "archive/2026/12/01.txt").write_text("December first ☕\n")
+        (self.public / "secret.txt").write_text("not public\n")
+        self.server = make_server(self.public, "127.0.0.1", 0)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
 
-    def git(self, *args, cwd=None, check=True):
-        return subprocess.run(["git", *args], cwd=cwd, text=True, capture_output=True, check=check)
+    def get(self, path):
+        try:
+            with urllib.request.urlopen(self.base + path, timeout=5) as reply:
+                return reply.status, reply.headers["Content-Type"], reply.read()
+        except urllib.error.HTTPError as error:
+            return error.code, error.headers["Content-Type"], error.read()
 
-    def commit(self, data):
-        (self.work / "plan.txt").write_bytes(data)
-        self.git("add", "plan.txt", cwd=self.work)
-        self.git("commit", "-m", "Update plan", cwd=self.work)
+    def test_live_plan(self):
+        self.assertEqual(self.get("/"), (200, "text/plain; charset=utf-8", b"Live plan\n"))
 
-    def push(self, ref="main"):
-        return self.git("push", "publish", ref, cwd=self.work, check=False)
+    def test_archived_day(self):
+        for path in ["/archive/2026/12/01", "/archive/2026/12/01/", "/archive/2026/12/01?x=1"]:
+            with self.subTest(path=path):
+                self.assertEqual(self.get(path)[0], 200)
+                self.assertEqual(self.get(path)[2], "December first ☕\n".encode())
 
-    def test_push_publishes_and_update_is_atomic(self):
-        self.commit(b"Jordan Scales\nFirst\n")
-        self.assertEqual(self.push().returncode, 0)
-        self.assertEqual((self.output / "plan.txt").read_bytes(), b"Jordan Scales\nFirst\n")
-        self.commit(b"Jordan Scales\nSecond\n")
-        self.assertEqual(self.push().returncode, 0)
-        self.assertIn(b"Second", (self.output / "plan.txt").read_bytes())
-        self.assertEqual(list(self.output.glob(".plan-*")), [])
-        self.assertEqual((self.output / "plan.txt").stat().st_mode & 0o777, 0o644)
+    def test_missing_or_invalid_paths(self):
+        for path in ["/archive/2026/12/02", "/archive/2026/02/30", "/archive/2026/12/1",
+                     "/secret.txt", "/plan.txt", "/archive/2026/12/01.txt", "/archive/../secret.txt",
+                     "/archive/2026/12/%2e%2e", "/archive"]:
+            with self.subTest(path=path):
+                self.assertEqual(self.get(path)[:2], (404, "text/plain; charset=utf-8"))
 
-    def test_invalid_push_leaves_previous_plan_and_main(self):
-        self.commit(b"Jordan Scales\nGood\n")
-        self.assertEqual(self.push().returncode, 0)
-        before = self.git("--git-dir", str(self.repo), "rev-parse", "main").stdout
-        self.commit(b"Jordan Scales\n\x1b[2J")
-        self.assertNotEqual(self.push().returncode, 0)
-        self.assertIn(b"Good", (self.output / "plan.txt").read_bytes())
-        self.assertEqual(self.git("--git-dir", str(self.repo), "rev-parse", "main").stdout, before)
-
-    def test_other_branch_rejected(self):
-        self.commit(b"Jordan Scales\nOK\n")
-        self.assertNotEqual(self.push("main:refs/heads/draft").returncode, 0)
-
-    def test_delete_main_rejected(self):
-        self.commit(b"Jordan Scales\nOK\n")
-        self.assertEqual(self.push().returncode, 0)
-        self.assertNotEqual(self.push(":main").returncode, 0)
-
-    def test_symlink_publishes_its_text_not_its_target(self):
-        (self.work / "plan.txt").symlink_to("/etc/passwd")
-        self.git("add", "plan.txt", cwd=self.work)
-        self.git("commit", "-m", "Symlink", cwd=self.work)
-        self.assertEqual(self.push().returncode, 0)
-        self.assertEqual((self.output / "plan.txt").read_bytes(), b"/etc/passwd\n")
-
-    def test_directory_rejected(self):
-        (self.work / "plan.txt").mkdir()
-        (self.work / "plan.txt" / "inner").write_text("Jordan Scales\n")
-        self.git("add", "plan.txt", cwd=self.work)
-        self.git("commit", "-m", "Directory", cwd=self.work)
-        self.assertNotEqual(self.push().returncode, 0)
-
-    def test_missing_plan_rejected(self):
-        self.git("commit", "--allow-empty", "-m", "Empty", cwd=self.work)
-        self.assertNotEqual(self.push().returncode, 0)
-
-    def test_only_content_is_published(self):
-        (self.work / "server.py").write_text("raise Exception('never execute pushed code')")
-        self.git("add", "server.py", cwd=self.work)
-        self.commit(b"Jordan Scales\nSafe text\n")
-        self.assertEqual(self.push().returncode, 0)
-        self.assertEqual(sorted(p.name for p in self.output.iterdir()), [".publish.lock", "plan.txt"])
+    def test_resolve_only_builds_dated_paths(self):
+        self.assertIsNone(resolve(self.public, "/archive/9999/99/99"))
+        self.assertEqual(resolve(self.public, "/archive/2026/01/09"), self.public / "archive/2026/01/09.txt")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,0 @@
-#!/bin/sh
-set -eu
-while read -r old new ref; do
-    if [ "$ref" = refs/heads/main ]; then
-        /usr/bin/python3 /opt/plan/publish.py
-    fi
-done

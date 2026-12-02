@@ -1,0 +1,14 @@
+[Unit]
+Description=Archive the live plan under today's New York date
+
+[Service]
+Type=oneshot
+User=plan-git
+ExecStart=/usr/bin/python3 -I -B /opt/plan/publish.py --archive
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/plan/public
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes

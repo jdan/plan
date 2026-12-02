@@ -4,120 +4,100 @@
 
 | Item | Location |
 | --- | --- |
-| Local source | `/Users/jdan/Projects/plan` |
+| Plan source | `~/.plan` on Jordan's Mac (not in this repository) |
+| Publish-on-save | `~/.config/nvim/plugin/plan.lua`, chezmoi `dot_config/nvim/plugin/plan.lua` |
+| Code and docs | `/Users/jdan/Projects/plan`, private GitHub `jdan/plan` |
 | Administrative SSH alias | `hetzner` (root) |
 | Hetzner IPv4 | `204.168.228.117` |
 | Installed, reviewed code | `/opt/plan` |
-| Private bare Git repository | `/srv/plan/repo.git` |
-| Public content | `/srv/plan/public/plan.txt` |
-| Publisher SSH authorization | `/srv/plan/.ssh/authorized_keys` |
-| Units | `/etc/systemd/system/plan-finger.socket`, `plan-finger@.service` |
+| Live plan | `/srv/plan/public/plan.txt` |
+| Archive | `/srv/plan/public/archive/YYYY/MM/DD.txt` |
+| Publisher SSH authorization | `/srv/plan/.ssh/authorized_keys` (root-owned) |
+| Units | `/etc/systemd/system/plan-finger.socket`, `plan-finger@.service`, `plan-archive.service`, `plan-archive.timer` |
+| Web | Docker container `plan-web` on network `kamal`, kamal-proxy service `plan-web` |
+| Old Git repository backup | `/root/plan-repo-backup-*.tar.gz` |
 | DNS | Netlify-managed `plan.jordanscales.com` A record |
 
-## Initial installation / deliberate code update
+## Install or deliberately update code
 
-Run the test suite first. The installer requires Python 3.10+, Git, systemd,
-and the standard Ubuntu administrative tools already present on the host.
-It creates a restricted publishing account and a hardened socket-activated
-service; it does not change DNS or firewalls. It also migrates a host from the
-old long-running `plan-finger.service` (stops it, removes it and `content.py`).
-Inspect the installer before running it.
-
-Example staging workflow from the project directory:
+Run the test suite first. The installer needs Python 3.10+, systemd, Docker, and
+the existing `kamal-proxy` container. It does not change DNS or firewalls, and
+it keeps the live plan and archive. Inspect it before running it.
 
 ```sh
-git archive HEAD | ssh hetzner 'mkdir -p /root/plan-install && tar -x -C /root/plan-install'
+git archive HEAD | ssh hetzner 'rm -rf /root/plan-install && mkdir -p /root/plan-install && tar -x -C /root/plan-install'
 scp ~/.ssh/id_hetzner.pub hetzner:/root/plan-install/publisher.pub
 ssh hetzner 'sh /root/plan-install/deploy/install.sh /root/plan-install/publisher.pub'
 ssh hetzner 'rm -rf /root/plan-install'
 ```
 
-The installer preserves an existing repository and live plan. A deliberate code
-update restarts the socket (in-flight connections finish; each lives ≤5 s). It replaces the publishing authorized key with the
-one supplied, so use the intended public key. The private key stays local.
+It replaces the publishing authorized key with the one supplied; the private key
+stays local. It recreates the `plan-web` container (a few seconds of web
+downtime) and restarts the Finger socket. It also performs two idempotent
+migrations: it removes the old long-running `plan-finger.service`, and it backs
+up then removes the old `/srv/plan/repo.git` Git publishing repository.
 
-Set up the content remote once:
-
-```sh
-git remote add publish ssh://plan-git@hetzner/srv/plan/repo.git
-git push -u publish main
-git config remote.pushDefault publish
-```
-
-The `hetzner` alias supplies the host and key from your existing SSH config;
-`plan-git@` explicitly overrides its usual root user. Other computers need the
-same alias and authorized key or an administrative key-rotation step.
+To recreate only the web container (for example to pick up a newer
+`python:3.12-alpine` image): `ssh hetzner 'sh /opt/plan/plan-web.sh'`.
 
 ## DNS and firewall
 
-Create only an A record for `plan.jordanscales.com` to `204.168.228.117` in the
-existing Netlify zone. No apex changes, Cloudflare proxy, or AAAA record. If a
-host/provider firewall is enabled, allow inbound TCP 79 without disturbing other
-rules. Ubuntu UFW was inactive during the initial inspection; don't enable it
-blindly on a host with existing services. DNS propagation and an external TCP
-test, not a local-only check, establish reachability.
+`plan.jordanscales.com` is an A record to `204.168.228.117` in the existing
+Netlify zone. No apex changes, Cloudflare proxy, or AAAA record. TCP 79 must be
+reachable; HTTP/HTTPS are already served by kamal-proxy for other sites, which
+also obtains the certificate. Ubuntu UFW was inactive during the initial
+inspection; don't enable it blindly on a host with existing services.
 
 ## Check health
 
 ```sh
 finger @plan.jordanscales.com
-finger plan@plan.jordanscales.com
-printf '\r\n' | nc -w 5 plan.jordanscales.com 79
-ssh hetzner 'systemctl --no-pager status plan-finger.socket'
-ssh hetzner 'journalctl -u "plan-finger@*" -n 50 --no-pager'
-ssh hetzner 'ss -ltnp sport = :79'
+curl -i https://plan.jordanscales.com/
+curl -i https://plan.jordanscales.com/archive/2026/12/02
+ssh hetzner 'systemctl --no-pager status plan-finger.socket plan-archive.timer'
+ssh hetzner 'systemctl list-timers plan-archive.timer --no-pager'
+ssh hetzner 'journalctl -u plan-archive -n 20 --no-pager'
+ssh hetzner 'docker ps --filter name=plan-web; docker exec kamal-proxy kamal-proxy list | grep plan'
 ```
 
-Compare public text with local committed content when debugging. `root` queries
-must not reveal a real account; forwarding must be refused.
+`root` queries must not reveal a real account; forwarding must be refused.
 
 ## Publication repair
 
-An invalid file is rejected before main changes. Fix the file, commit the fix,
-and push again. A post-receive error can happen after Git accepts a push (for
-example if the content directory fills up). An "Everything up-to-date" push
-doesn't rerun the hook. Once the underlying problem is fixed, republish current
-main explicitly:
+A rejected save leaves the previous live plan in place and shows the error in
+Neovim (or on stderr for a manual `ssh -T plan-git@hetzner < ~/.plan`). Fix the
+file and save again. If a day's archive is missing or wrong, an administrator
+can rerun the snapshot before midnight New York time:
 
 ```sh
-ssh hetzner 'runuser -u plan-git -- /usr/bin/python3 /opt/plan/publish.py'
+ssh hetzner 'systemctl start plan-archive.service'
 ```
 
-There is no service restart needed for this operation. Inspect errors and test
-the public response. To restore content, make a new local commit containing the
-desired old plan, then push it. Non-fast-forward pushes are disabled.
+After midnight it would write the new day; fix an older day by writing the file
+under `/srv/plan/public/archive/` as `plan-git` with mode 644.
 
 ## Backup
 
-The local repository and server bare repository both have version history.
-There is also a private GitHub repository at `https://github.com/jdan/plan`,
-configured as `origin` on the original checkout. Sync it explicitly:
+`~/.plan` is a single local file and the server keeps only the live copy plus
+the nightly archive. To keep a private copy of the archive on the Mac:
 
 ```sh
-git push origin main
+rsync -a hetzner:/srv/plan/public/archive/ ~/plan-archive/
 ```
 
-`remote.pushDefault` remains `publish`, and `main` still tracks `publish/main`: plain
-`git push` retains its existing live-publishing behavior. GitHub pushes are backup
-only; there is no CI deployment or automatic synchronization between remotes.
-For an additional private offline copy:
-
-```sh
-git bundle create /path/to/private-backup/plan.bundle --all
-```
-
-Store it somewhere separate from both the laptop and Hetzner. Keep the GitHub
-repository private. Do not add secrets to Git history.
+Code and docs are in Git (`git push origin main` syncs GitHub; nothing deploys
+from GitHub). Don't commit the plan or secrets here.
 
 ## Disable / remove
 
-To stop serving without deleting history:
+To stop serving without deleting anything:
 
 ```sh
-ssh hetzner 'systemctl disable --now plan-finger.socket'
+ssh hetzner 'systemctl disable --now plan-finger.socket plan-archive.timer'
+ssh hetzner 'docker exec kamal-proxy kamal-proxy remove plan-web; docker rm -f plan-web'
 ```
 
-Remove the `plan.jordanscales.com` DNS record if retiring the endpoint. Preserve
-or back up `/srv/plan/repo.git` first. Only then, if intentionally uninstalling,
-remove this service's two units, `/opt/plan`, `/srv/plan`, and `plan-git` account; run
+Remove the `plan.jordanscales.com` DNS record if retiring the endpoint. Back up
+`/srv/plan/public` first. Only then, if intentionally uninstalling, remove the
+four units, `/opt/plan`, `/srv/plan`, and the `plan-git` account; run
 `systemctl daemon-reload`. Do not touch other hosted services or apex DNS.

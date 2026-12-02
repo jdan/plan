@@ -1,5 +1,0 @@
-Jordan Scales
-
-[x] learn about plan files
-[x] publish a finger-srv implementation
-[ ] come up with a plan
