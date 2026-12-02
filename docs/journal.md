@@ -151,3 +151,25 @@ snapshot at 23:59 New York time on the server for now (maybe Git later).
 
 - An `/archive` index page listing dates.
 - Moving snapshots to Git commits pushed from the Mac.
+
+### Deployment result
+
+- Deployed 2026-12-02 21:49 UTC. `/srv/plan/repo.git` backed up to
+  `/root/plan-repo-backup-20261202214925.tar.gz` and removed.
+- Seeded `~/.plan` from the live text. Jordan edited it within the minute; the
+  first manual publish test then published that edit (unintended by the agent,
+  reported to Jordan immediately).
+- Publishing: a valid file returns 0; escape codes and empty input are rejected
+  with the error on stderr and the live plan unchanged; a requested remote
+  command (`cat /etc/passwd`) is ignored and treated as empty input.
+- HTTPS: `/` returns the live plan as `text/plain; charset=utf-8` with a valid
+  kamal-proxy certificate; HTTP redirects to HTTPS; `/archive/2026/12/01` (before
+  the archive existed), `/archive/2026/02/30`, `/archive/../etc/passwd`, and
+  `/plan.txt` return 404.
+- Finger and web output match `~/.plan` byte for byte.
+- `plan-archive.timer` next run: 2026-12-03 04:59 UTC (23:59 EST). **Not yet
+  observed running in production**; the archive code is covered by local tests.
+  Check `/archive/2026/12/02` after it runs.
+- Neovim 0.11.6 with LazyVim loads `plugin/plan.lua`; with a fake `ssh` it sent
+  identical bytes and showed both the success and failure notifications.
+- 21 local tests pass.
