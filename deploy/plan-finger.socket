@@ -1,0 +1,10 @@
+[Unit]
+Description=Public plan (Finger) on TCP 79
+
+[Socket]
+ListenStream=0.0.0.0:79
+Accept=yes
+MaxConnections=64
+
+[Install]
+WantedBy=sockets.target

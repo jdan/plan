@@ -1,7 +1,7 @@
 # Working on plan
 
-This is Jordan's deliberately small Finger publication. Read README.md and
-docs/architecture.md before changing behavior. Keep implementation notes and
+This is Jordan's deliberately small Finger publication. Read README.md before
+changing behavior. Keep implementation notes and
 operational decisions in docs/journal.md and docs/operations.md.
 
 - The publication source is plan.txt. Do not invent personal updates on Jordan's

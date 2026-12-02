@@ -1,82 +1,93 @@
 # plan
 
-A tiny public workbench for Jordan Scales. One text file, private Git history,
-explicit push-to-publish. Python standard library only: no dependencies, database,
-CMS, or build step.
+A tiny public workbench for Jordan Scales: one text file, private Git history,
+explicit push-to-publish. Python standard library only.
 
 ```text
 finger @plan.jordanscales.com
 ```
 
-Named queries `plan` and `me` also work. A blank query returns the same public
-plan, not a list of system accounts. This is a dedicated publishing service, not
-the operating system's fingerd.
+`plan`, `me`, `/W plan`, and a blank query all return the same text. Anything
+else gets `No such public profile.` There are no real accounts behind it.
 
 ## Write and publish
 
-Edit `plan.txt` in this repository, then:
+`plan.txt` is the publication and pushing `main` is the publish button. Everything
+in the live file is public, unencrypted, and archivable by anyone.
 
 ```sh
+git pull --ff-only            # when switching computers
+git diff -- plan.txt
 git add plan.txt
 git commit -m "Update plan"
-git push
+git push                      # look for "Published plan.txt"
+finger @plan.jordanscales.com
 ```
 
-Saving or committing alone does **not** publish. A successful push of `main` to
-the `publish` remote validates the committed file and replaces the live copy
-atomically. Readers see the new text immediately; the service doesn't restart.
-Look for `Published plan.txt` in the push output. A push can be accepted even if
-the subsequent publish step fails: see [operations](docs/operations.md) for repair.
+Saving or committing alone does not publish. Any push of `main` republishes that
+commit's `plan.txt`, even one that only changes docs. Other branches are rejected
+by the publishing remote. A push can be accepted even if the publish step after it
+fails; see [operations](docs/operations.md#publication-repair).
 
-The initial text is intentionally a placeholder; replace it when you're ready.
-A private GitHub copy lives at [jdan/plan](https://github.com/jdan/plan).
-Only `plan.txt` is served by Finger; docs and Git history are not public endpoints.
-The Hetzner repository remains accessible only with the publishing SSH key.
+File rules: UTF-8, at most 64 KiB, not empty, no control characters other than
+newline and tab, no invisible Unicode formatting characters. CRLF is normalized.
+A symlink is published as its target path text, never followed.
 
-## Private GitHub copy
+History stays in Git (`git log -- plan.txt`). Restore an old version with a new
+commit (`git restore --source=<commit> -- plan.txt`), not by rewriting history;
+non-fast-forward pushes are disabled. Never commit secrets: earlier revisions
+remain on the server.
 
-The `origin` remote points to private `jdan/plan`; `publish` points to Hetzner.
-On this machine, plain `git push` still publishes to Hetzner. To also sync the
-current branch to GitHub, run:
+## Remotes
 
-```sh
-git push origin main
+- `publish` → `ssh://plan-git@hetzner/srv/plan/repo.git`. Plain `git push` on
+  this machine goes here (`remote.pushDefault`).
+- `origin` → private [jdan/plan](https://github.com/jdan/plan), backup only.
+  Sync explicitly with `git push origin main`. It never publishes or deploys.
+
+A fresh clone from Hetzner names that remote `origin`, so plain `git push`
+publishes there too. A clone from GitHub needs the `publish` remote added.
+
+## How it works
+
+```text
+git push → SSH as plan-git (forced Git-only command) → /srv/plan/repo.git
+  pre-receive:  publish.py --check validates the pushed commit's plan.txt
+  post-receive: publish.py writes main's plan.txt atomically to /srv/plan/public
+systemd plan-finger.socket (TCP 79, Accept=yes, ≤64 connections)
+  → one sandboxed plan-finger@ instance per connection runs server.py
 ```
 
-GitHub pushes do not publish the plan or deploy server code. There is no automatic
-sync between the two remotes. A clone made from GitHub pushes to GitHub by default;
-add the `publish` remote separately if you want to publish from that clone.
-
-## Another computer
-
-With the authorized SSH key and your `hetzner` SSH alias configured:
-
-```sh
-git clone ssh://plan-git@hetzner/srv/plan/repo.git plan
-cd plan
-git pull --ff-only
-```
-
-Pull before editing on a different machine. Clones call the remote `origin`, so
-plain `git push` still works. This machine calls it `publish`.
+- **Content never runs code.** Hooks run root-owned scripts in `/opt/plan`,
+  never anything from the pushed commit. Server code changes are a separate
+  administrative deploy ([operations](docs/operations.md)).
+- **One validation point.** `publish.py` is the only writer of the public file
+  and refuses anything unsafe for a terminal. `server.py` just sends it.
+- **Publishing account.** `plan-git` has no password; its root-owned
+  `authorized_keys` uses `restrict` and a forced command that allows only
+  receive/fetch of this repository.
+- **Server sandbox.** A dynamic non-root user with no capabilities (systemd binds
+  the port), a read-only filesystem, no new sockets, a 5-second lifetime, and
+  memory/task limits. No per-client logging. Not a DDoS defense.
+- **Hostname.** The apex `jordanscales.com` is on Netlify, and DNS can't route
+  by port, so `plan.jordanscales.com` is an unproxied IPv4 A record to Hetzner.
+  No AAAA record. Leave the apex and other hosted services alone.
 
 ## Develop locally
 
-Requires Python 3.10+ and Git; macOS or Linux.
+Requires Python 3.10+ and Git; macOS or Linux. Production is Ubuntu Python 3.12.
 
 ```sh
 python3 -m unittest discover -s tests -v
-python3 server.py
-# In another terminal (local development uses port 7979):
-printf 'plan\r\n' | nc 127.0.0.1 7979
+printf 'plan\r\n' | python3 server.py          # serves ./plan.txt
 ```
-
-Content pushes **never deploy executable code**. Server changes need a separate,
-deliberate administrative deployment; see [operations](docs/operations.md).
 
 ## Notes
 
-- [Writing and publishing](docs/writing.md)
-- [Architecture and security](docs/architecture.md)
-- [Deployment, recovery, and removal](docs/operations.md)
-- [Implementation journal and future ideas](docs/journal.md)
+- [Deployment, health, repair, backup, removal](docs/operations.md)
+- [Journal: decisions, verification, and future ideas](docs/journal.md)
+- References: [RFC 1288](https://www.rfc-editor.org/rfc/rfc1288.txt),
+  [Git hooks](https://git-scm.com/docs/githooks),
+  [authorized_keys](https://man.openbsd.org/sshd.8#AUTHORIZED_KEYS_FILE_FORMAT),
+  [systemd.socket](https://www.freedesktop.org/software/systemd/man/latest/systemd.socket.html),
+  [systemd.exec](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html)

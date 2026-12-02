@@ -11,15 +11,17 @@
 | Private bare Git repository | `/srv/plan/repo.git` |
 | Public content | `/srv/plan/public/plan.txt` |
 | Publisher SSH authorization | `/srv/plan/.ssh/authorized_keys` |
-| Unit | `/etc/systemd/system/plan-finger.service` |
+| Units | `/etc/systemd/system/plan-finger.socket`, `plan-finger@.service` |
 | DNS | Netlify-managed `plan.jordanscales.com` A record |
 
 ## Initial installation / deliberate code update
 
 Run the test suite first. The installer requires Python 3.10+, Git, systemd,
 and the standard Ubuntu administrative tools already present on the host.
-It creates a restricted publishing account and a hardened service; it does not
-change DNS or firewalls. Inspect the installer before running it.
+It creates a restricted publishing account and a hardened socket-activated
+service; it does not change DNS or firewalls. It also migrates a host from the
+old long-running `plan-finger.service` (stops it, removes it and `content.py`).
+Inspect the installer before running it.
 
 Example staging workflow from the project directory:
 
@@ -31,7 +33,7 @@ ssh hetzner 'rm -rf /root/plan-install'
 ```
 
 The installer preserves an existing repository and live plan. A deliberate code
-update restarts the service. It replaces the publishing authorized key with the
+update restarts the socket (in-flight connections finish; each lives ≤5 s). It replaces the publishing authorized key with the
 one supplied, so use the intended public key. The private key stays local.
 
 Set up the content remote once:
@@ -61,8 +63,8 @@ test, not a local-only check, establish reachability.
 finger @plan.jordanscales.com
 finger plan@plan.jordanscales.com
 printf '\r\n' | nc -w 5 plan.jordanscales.com 79
-ssh hetzner 'systemctl --no-pager status plan-finger'
-ssh hetzner 'journalctl -u plan-finger -n 50 --no-pager'
+ssh hetzner 'systemctl --no-pager status plan-finger.socket'
+ssh hetzner 'journalctl -u "plan-finger@*" -n 50 --no-pager'
 ssh hetzner 'ss -ltnp sport = :79'
 ```
 
@@ -112,10 +114,10 @@ repository private. Do not add secrets to Git history.
 To stop serving without deleting history:
 
 ```sh
-ssh hetzner 'systemctl disable --now plan-finger'
+ssh hetzner 'systemctl disable --now plan-finger.socket'
 ```
 
 Remove the `plan.jordanscales.com` DNS record if retiring the endpoint. Preserve
 or back up `/srv/plan/repo.git` first. Only then, if intentionally uninstalling,
-remove this service's unit, `/opt/plan`, `/srv/plan`, and `plan-git` account; run
+remove this service's two units, `/opt/plan`, `/srv/plan`, and `plan-git` account; run
 `systemctl daemon-reload`. Do not touch other hosted services or apex DNS.

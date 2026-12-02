@@ -8,24 +8,30 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
-from content import MAX_BYTES, validate
+MAX_BYTES = 64 * 1024
+
+
+def validate(data: bytes) -> bytes:
+    """Return the normalized public text, or raise if it is unsafe to serve."""
+    text = data.decode("utf-8").replace("\r\n", "\n")
+    if not text.strip():
+        raise ValueError("plan.txt must not be empty")
+    for char in text:
+        if char not in "\n\t" and unicodedata.category(char).startswith("C"):
+            raise ValueError("plan.txt contains a control or invisible formatting character")
+    normalized = (text.rstrip("\n") + "\n").encode("utf-8")
+    if len(normalized) > MAX_BYTES:
+        raise ValueError("plan.txt including its final newline must be at most 64 KiB")
+    return normalized
 
 
 def committed_plan(repo: Path, revision: str) -> bytes:
-    oid = subprocess.check_output(
-        ["git", "--git-dir", str(repo), "rev-parse", "--verify", "--end-of-options", revision + "^{commit}"],
-        text=True,
-    ).strip()
-    # Reject symlinks and submodules: publication is always one ordinary blob.
-    entry = subprocess.check_output(["git", "--git-dir", str(repo), "ls-tree", oid, "--", "plan.txt"], text=True)
-    if not entry.startswith(("100644 blob ", "100755 blob ")):
-        raise ValueError("The commit must contain a regular plan.txt file")
-    spec = oid + ":plan.txt"
-    size = int(subprocess.check_output(["git", "--git-dir", str(repo), "cat-file", "-s", spec]))
-    if size > MAX_BYTES:
-        raise ValueError("plan.txt must be at most 64 KiB")
-    return validate(subprocess.check_output(["git", "--git-dir", str(repo), "show", spec]))
+    # `cat-file blob` refuses trees and submodules. A symlink is just a blob
+    # holding its target path, so it is published as that text, never followed.
+    spec = f"{revision}:plan.txt"
+    return validate(subprocess.check_output(["git", "--git-dir", str(repo), "cat-file", "blob", spec]))
 
 
 def publish(repo: Path, output: Path):

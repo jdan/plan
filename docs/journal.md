@@ -81,3 +81,27 @@ The `publish` remote, main's tracking branch, and `remote.pushDefault=publish`
 are unchanged: a plain push still publishes to Hetzner. GitHub synchronization
 is explicit with `git push origin main`; it does not publish or deploy code.
 No GitHub Actions workflows, production secrets, or public repository were added.
+
+## 2026-12-01 — simplification
+
+After a code review, removed redundant layers while keeping the security model.
+
+- Validation lives only in `publish.py` (`content.py` removed). The server no
+  longer re-validates on every request; `publish.py` is the file's only writer.
+- `committed_plan()` is one `git cat-file blob` instead of four git calls. It
+  rejects trees and submodules. Symlinks are now published as their target-path
+  text (never followed) instead of rejected; that check guarded nothing.
+- Replaced the asyncio server with systemd socket activation: `plan-finger.socket`
+  (`Accept=yes`, `MaxConnections=64`) and `plan-finger@.service`
+  (`RuntimeMaxSec=5`, no capabilities). `server.py` reads one line from stdin and
+  writes the plan. Malformed and forwarded queries now get the same
+  `No such public profile.` reply instead of separate messages.
+- Merged `docs/writing.md` and `docs/architecture.md` into the README.
+
+### Verification
+
+- 22 local tests pass (Python 3.14, macOS), including server stdin/stdout runs.
+- `systemd-analyze verify` passes for both new units on the Hetzner host
+  (systemd 255), run from a temporary directory without installing them.
+- **Not yet deployed.** Production still runs the previous asyncio service until
+  a deliberate install per `docs/operations.md`; record the result here.
