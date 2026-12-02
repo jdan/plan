@@ -19,7 +19,7 @@ def response(query: bytes, plan: Path) -> bytes:
     try:
         return plan.read_bytes().replace(b"\n", b"\r\n")
     except OSError as error:
-        print(f"Public plan unavailable: {error}", file=sys.stderr)
+        print(f"<3>Public plan unavailable: {error}", file=sys.stderr)
         return b"Plan temporarily unavailable.\r\n"
 
 

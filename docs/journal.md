@@ -103,5 +103,20 @@ After a code review, removed redundant layers while keeping the security model.
 - 22 local tests pass (Python 3.14, macOS), including server stdin/stdout runs.
 - `systemd-analyze verify` passes for both new units on the Hetzner host
   (systemd 255), run from a temporary directory without installing them.
-- **Not yet deployed.** Production still runs the previous asyncio service until
-  a deliberate install per `docs/operations.md`; record the result here.
+
+### Deployment result
+
+- Deployed 2026-12-02 02:29 UTC with `deploy/install.sh`; it disabled and removed
+  the old `plan-finger.service` and `/opt/plan/content.py`. Brief switchover gap.
+- External checks from the Mac: `finger @plan.jordanscales.com` and `/W me`
+  return the plan with CRLF endings (~0.5 s round trip); `root` and
+  `plan@localhost` return `No such public profile.`; an idle connection is
+  closed after 5 s.
+- Found after the first deploy: socket-activated instance names contain the
+  client IP and port, and systemd logged every connection start and stop with
+  them. That broke the "no per-client logging" design. Added `LogLevelMax=err`
+  (server errors are written with a `<3>` prefix so they still log) and
+  `CollectMode=inactive-or-failed`, then redeployed at 02:30 UTC. After that,
+  normal and timed-out connections left zero journal lines and no units.
+- Not exercised in production: the "Plan temporarily unavailable" error path
+  (covered by local tests only).

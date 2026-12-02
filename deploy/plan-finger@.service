@@ -1,11 +1,16 @@
 [Unit]
 Description=Public plan (Finger) connection
+# Don't keep timed-out instances around as failed units.
+CollectMode=inactive-or-failed
 
 [Service]
 # One short-lived instance per connection; the socket unit binds port 79.
 ExecStart=/usr/bin/python3 -I -B /opt/plan/server.py /srv/plan/public/plan.txt
 StandardInput=socket
 StandardError=journal
+# Instance names contain the client address; keep systemd's per-connection
+# start/stop/timeout messages out of the journal. Only real errors are logged.
+LogLevelMax=err
 RuntimeMaxSec=5
 DynamicUser=yes
 User=plan-finger
