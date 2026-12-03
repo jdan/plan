@@ -35,7 +35,7 @@ pre {{ font: clamp(9px, 2.3vw, 16px)/1.4 ui-monospace, Menlo, Consolas, monospac
 a {{ color: var(--link); font-weight: bold; }}
 .today {{ background: var(--fg); color: var(--bg); }}
 .today a {{ color: inherit; }}
-.comment {{ color: var(--dim); user-select: none; }}
+.comment {{ color: var(--dim); }}
 </style>
 <pre>
 {body}
