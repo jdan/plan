@@ -1,5 +1,6 @@
 from contextlib import redirect_stderr
 import datetime
+import html
 import io
 from pathlib import Path
 import subprocess
@@ -14,7 +15,7 @@ import xml.etree.ElementTree as ET
 
 from publish import MAX_BYTES, TIMEZONE, archive, validate
 from server import response
-from web import linkify, make_server, render_month, render_year, route
+from web import excerpt, linkify, make_server, render_month, render_year, route
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -331,6 +332,55 @@ class FeedTests(TempDir):
         (self.public / "plan.txt").write_text("hi\n")
         page = route(self.public, "/", accept="text/html")[2].decode()
         self.assertIn('<link rel="alternate" type="application/rss+xml" title="plan" href="/feed.xml">', page)
+
+
+class OpenGraphTests(TempDir):
+    def meta(self, path, today=None):
+        page = route(self.public, path, accept="text/html", today=today)[2].decode()
+        found = re.findall(r'<meta (?:name|property)="([^"]+)" content="([^"]*)">', page)
+        return {key: html.unescape(value) for key, value in found}
+
+    def test_homepage(self):
+        (self.public / "plan.txt").write_text('[x] sleep in\n[ ] say "hi" <b> & go\n')
+        meta = self.meta("/")
+        self.assertEqual(meta["og:title"], "plan")
+        self.assertEqual(meta["og:type"], "website")
+        self.assertEqual(meta["og:url"], "https://plan.jordanscales.com/")
+        self.assertEqual(meta["og:site_name"], "plan.jordanscales.com")
+        self.assertEqual(meta["og:description"], '[x] sleep in [ ] say "hi" <b> & go')
+        self.assertEqual(meta["description"], meta["og:description"])
+        self.assertEqual(meta["twitter:card"], "summary")
+
+    def test_values_are_attribute_escaped(self):
+        (self.public / "plan.txt").write_text('a" onload="x\n')
+        page = route(self.public, "/", accept="text/html")[2].decode()
+        self.assertIn('content="a&quot; onload=&quot;x"', page)
+
+    def test_day_page_is_an_article(self):
+        path = self.public / "archive/2026/12/02.txt"
+        path.parent.mkdir(parents=True)
+        path.write_text("[x] quit\n")
+        meta = self.meta("/archive/2026/12/02")
+        self.assertEqual(meta["og:title"], "Wednesday, December 2, 2026")
+        self.assertEqual(meta["og:type"], "article")
+        self.assertEqual(meta["og:url"], "https://plan.jordanscales.com/archive/2026/12/02")
+        self.assertEqual(meta["article:published_time"], "2026-12-02T23:59:00-05:00")
+        self.assertEqual(meta["og:description"], "[x] quit")
+
+    def test_calendar(self):
+        for path, url in [("/archive/2025/", "https://plan.jordanscales.com/archive/2025"),
+                          ("/archive", "https://plan.jordanscales.com/archive")]:
+            with self.subTest(path=path):
+                meta = self.meta(path, today=datetime.date(2025, 6, 1))
+                self.assertEqual(meta["og:title"], "plan · 2025")
+                self.assertEqual(meta["og:url"], url)
+                self.assertIn("2025", meta["og:description"])
+
+    def test_excerpt_cuts_at_a_word(self):
+        self.assertEqual(excerpt("one  two\n three"), "one two three")
+        long = excerpt("word " * 100)
+        self.assertLessEqual(len(long), 200)
+        self.assertTrue(long.endswith("word…"))
 
 
 class LinkifyTests(unittest.TestCase):

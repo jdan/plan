@@ -257,3 +257,13 @@ item's title is the long date, its link and permalink guid are the day page,
 the HTML-escaped plan in a `<pre>` with URLs linked. Every HTML page advertises
 the feed with `<link rel="alternate" type="application/rss+xml">`. Today
 appears in the feed only after its 23:59 snapshot.
+
+## 2026-12-03 — link previews
+
+Every HTML page now has `description`, `og:site_name`, `og:type`, `og:title`,
+`og:description`, `og:url`, and `twitter:card=summary` tags. `/` and day pages
+use the first ~200 characters of their text (whitespace collapsed, cut at a
+word) as the description; day pages are `og:type=article` with
+`article:published_time` at 23:59 New York time. Calendar pages get a short
+fixed description. No preview image (the site has none). All values are
+attribute-escaped. Not checked in a real preview (iMessage, Slack, etc.) yet.

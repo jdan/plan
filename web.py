@@ -37,6 +37,7 @@ PAGE = """<!doctype html>
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <title>{title}</title>
 <link rel="alternate" type="application/rss+xml" title="plan" href="/feed.xml">
+{meta}
 <style>
 :root {{ color-scheme: light dark; --fg: #222; --bg: #fff; --dim: #888; --link: #0645ad; }}
 @media (prefers-color-scheme: dark) {{ :root {{ --fg: #ddd; --bg: #111; --dim: #777; --link: #8ab4f8; }} }}
@@ -137,12 +138,34 @@ def render_plan(text: str, heading: str, archive: str = "/archive") -> str:
     return f'<pre class="plan">\n{comments}\n\n{linkify(text.rstrip(chr(10)))}\n</pre>'
 
 
-def plan_page(file: Path, title: str, heading: str, archive: str = "/archive") -> tuple[int, str, bytes]:
+def excerpt(text: str, limit: int = 200) -> str:
+    """The plan as one line for link previews, cut at a word boundary."""
+    flat = " ".join(text.split())
+    return flat if len(flat) <= limit else flat[:limit - 1].rsplit(" ", 1)[0] + "…"
+
+
+def meta_tags(title: str, description: str, path: str, og_type: str = "website", published: str = "") -> str:
+    """Description, Open Graph, and Twitter card tags. Every value is escaped."""
+    tags = [("name", "description", description),
+            ("property", "og:site_name", "plan.jordanscales.com"),
+            ("property", "og:type", og_type),
+            ("property", "og:title", title),
+            ("property", "og:description", description),
+            ("property", "og:url", SITE + path),
+            ("name", "twitter:card", "summary")]
+    if published:
+        tags.append(("property", "article:published_time", published))
+    return "\n".join(f'<meta {kind}="{key}" content="{html.escape(value)}">' for kind, key, value in tags)
+
+
+def plan_page(file: Path, *, title: str, heading: str, archive: str, path: str, og_title: str,
+              og_type: str = "website", published: str = "") -> tuple[int, str, bytes]:
     try:
         text = file.read_bytes().decode("utf-8")
     except (OSError, UnicodeError):
         return NOT_FOUND
-    return 200, HTML, PAGE.format(title=title, body=render_plan(text, heading, archive)).encode()
+    meta = meta_tags(og_title, excerpt(text), path, og_type, published)
+    return 200, HTML, PAGE.format(title=title, meta=meta, body=render_plan(text, heading, archive)).encode()
 
 
 def all_archived_days(root: Path) -> list[datetime.date]:
@@ -153,6 +176,11 @@ def all_archived_days(root: Path) -> list[datetime.date]:
     return sorted(days, reverse=True)
 
 
+def snapshot_moment(day: datetime.date) -> datetime.datetime:
+    """When a day's snapshot is taken: 23:59 New York time."""
+    return datetime.datetime.combine(day, datetime.time(23, 59), TIMEZONE)
+
+
 def long_date(day: datetime.date) -> str:
     return f"{day:%A, %B} {day.day}, {day:%Y}"
 
@@ -160,9 +188,6 @@ def long_date(day: datetime.date) -> str:
 def render_feed(root: Path) -> bytes:
     """RSS 2.0: the latest FEED_ITEMS snapshots, newest first. RSS has no
     pagination; readers keep what they have seen, and /archive has the rest."""
-    def snapshot_time(day: datetime.date) -> str:
-        return format_datetime(datetime.datetime.combine(day, datetime.time(23, 59), TIMEZONE))
-
     days = all_archived_days(root)[:FEED_ITEMS]
     items = []
     for day in days:
@@ -176,10 +201,10 @@ def render_feed(root: Path) -> bytes:
             "<item>"
             f"<title>{xml_escape(long_date(day))}</title>"
             f"<link>{url}</link><guid isPermaLink=\"true\">{url}</guid>"
-            f"<pubDate>{snapshot_time(day)}</pubDate>"
+            f"<pubDate>{format_datetime(snapshot_moment(day))}</pubDate>"
             f"<description>{xml_escape(body)}</description>"
             "</item>")
-    newest = f"<lastBuildDate>{snapshot_time(days[0])}</lastBuildDate>" if days else ""
+    newest = f"<lastBuildDate>{format_datetime(snapshot_moment(days[0]))}</lastBuildDate>" if days else ""
     return ('<?xml version="1.0" encoding="utf-8"?>\n'
             '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>'
             "<title>plan</title>"
@@ -198,13 +223,17 @@ def route(root: Path, path: str, today: datetime.date | None = None, accept: str
     if path == "/":
         file = root / "plan.txt"
         if "text/html" in accept:
-            return plan_page(file, "plan", "finger @plan.jordanscales.com")
+            return plan_page(file, title="plan", heading="finger @plan.jordanscales.com", archive="/archive",
+                             path="/", og_title="plan")
     elif match := YEAR.fullmatch(path):
         today = today or datetime.datetime.now(TIMEZONE).date()
         year = int(match.group(1) or today.year)
         if year < 1:
             return NOT_FOUND
-        page = PAGE.format(title=f"plan · {year:04}", body=render_year(year, archived_days(root, year), today))
+        meta = meta_tags(f"plan · {year:04}", f"Daily snapshots of finger @plan.jordanscales.com in {year:04}.",
+                         path.rstrip("/") or "/archive")
+        page = PAGE.format(title=f"plan · {year:04}", meta=meta,
+                           body=render_year(year, archived_days(root, year), today))
         return 200, HTML, page.encode()
     elif match := DAY.fullmatch(path):
         try:
@@ -213,8 +242,10 @@ def route(root: Path, path: str, today: datetime.date | None = None, accept: str
             return NOT_FOUND
         file = day_file(root, day)
         if "text/html" in accept and match.group(4) != ".txt":  # .txt is always plain text
-            heading = long_date(day)
-            return plan_page(file, f"plan · {day:%Y-%m-%d}", heading, f"/archive/{day:%Y}")
+            return plan_page(file, title=f"plan · {day:%Y-%m-%d}", heading=long_date(day),
+                             archive=f"/archive/{day:%Y}", path=f"/archive/{day:%Y/%m/%d}",
+                             og_title=long_date(day), og_type="article",
+                             published=snapshot_moment(day).isoformat())
     else:
         return NOT_FOUND
     try:

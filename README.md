@@ -73,6 +73,8 @@ kamal-proxy (HTTPS) → plan-web container runs web.py, public dir mounted read-
   In HTML, `http(s)://` URLs in the plan become links; nothing else is
   interpreted. Pages work on phones: plan text wraps, and the calendar shows
   three months across on wide screens and two or one on narrow ones.
+  Every HTML page has a description, Open Graph, and Twitter card tags for
+  link previews; plan and day pages use an excerpt of their text.
 - **Hostname.** The apex `jordanscales.com` is on Netlify, and DNS can't route
   by port, so `plan.jordanscales.com` is an unproxied IPv4 A record to Hetzner.
   No AAAA record. Leave the apex and other hosted services alone.
