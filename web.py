@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serve the live plan at /, a `cal -y` style year at /archive[/YYYY], and daily
+"""Serve the live plan at / (HTML for browsers, plain text otherwise), a `cal -y` style year at /archive[/YYYY], and daily
 snapshots at /archive/YYYY/MM/DD.
 
 Runs in the plan-web container behind kamal-proxy, which terminates TLS.
@@ -8,6 +8,7 @@ Locally: python3 web.py /path/to/public-dir 8000
 
 import calendar
 import datetime
+import html
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import re
@@ -25,18 +26,19 @@ PAGE = """<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>plan · {year}</title>
+<title>{title}</title>
 <style>
-:root {{ color-scheme: light dark; --fg: #222; --bg: #fff; --link: #0645ad; }}
-@media (prefers-color-scheme: dark) {{ :root {{ --fg: #ddd; --bg: #111; --link: #8ab4f8; }} }}
+:root {{ color-scheme: light dark; --fg: #222; --bg: #fff; --dim: #888; --link: #0645ad; }}
+@media (prefers-color-scheme: dark) {{ :root {{ --fg: #ddd; --bg: #111; --dim: #777; --link: #8ab4f8; }} }}
 body {{ margin: 2rem 1rem; color: var(--fg); background: var(--bg); }}
 pre {{ font: clamp(9px, 2.3vw, 16px)/1.4 ui-monospace, Menlo, Consolas, monospace; margin: 0 auto; width: fit-content; }}
 a {{ color: var(--link); font-weight: bold; }}
 .today {{ background: var(--fg); color: var(--bg); }}
 .today a {{ color: inherit; }}
+.comment {{ color: var(--dim); user-select: none; }}
 </style>
 <pre>
-{calendar}
+{body}
 </pre>
 </html>
 """
@@ -92,16 +94,27 @@ def render_year(year: int, archived: set[datetime.date], today: datetime.date) -
     return "\n".join(rows)
 
 
-def route(root: Path, path: str, today: datetime.date | None = None) -> tuple[int, str, bytes]:
+def render_plan(text: str) -> str:
+    comment = '<span class="comment"># finger @plan.jordanscales.com</span>'
+    return comment + "\n\n" + html.escape(text.rstrip("\n"), quote=False)
+
+
+def route(root: Path, path: str, today: datetime.date | None = None, accept: str = "") -> tuple[int, str, bytes]:
     path = path.split("?", 1)[0]
     if path == "/":
         file = root / "plan.txt"
+        if "text/html" in accept:
+            try:
+                text = file.read_bytes().decode("utf-8")
+            except (OSError, UnicodeError):
+                return NOT_FOUND
+            return 200, HTML, PAGE.format(title="plan", body=render_plan(text)).encode()
     elif match := YEAR.fullmatch(path):
         today = today or datetime.datetime.now(TIMEZONE).date()
         year = int(match.group(1) or today.year)
         if year < 1:
             return NOT_FOUND
-        page = PAGE.format(year=f"{year:04}", calendar=render_year(year, archived_days(root, year), today))
+        page = PAGE.format(title=f"plan · {year:04}", body=render_year(year, archived_days(root, year), today))
         return 200, HTML, page.encode()
     elif match := DAY.fullmatch(path):
         try:
@@ -128,13 +141,14 @@ def make_server(root: Path, host: str, port: int) -> ThreadingHTTPServer:
             self.respond(body=False)
 
         def respond(self, body: bool):
-            status, content_type, data = route(root, self.path)
+            status, content_type, data = route(root, self.path, accept=self.headers.get("Accept", ""))
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
             self.send_header("Cache-Control", "public, max-age=60")
+            self.send_header("Vary", "Accept")
             self.end_headers()
             if body:
                 self.wfile.write(data)

@@ -5,7 +5,7 @@ save, with a daily archive. Python standard library only.
 
 ```text
 finger @plan.jordanscales.com
-https://plan.jordanscales.com/                    the live plan
+https://plan.jordanscales.com/                    the live plan (plain text for curl)
 https://plan.jordanscales.com/archive             this year as a `cal -y` calendar
 https://plan.jordanscales.com/archive/2026        any year (< and > move between years)
 https://plan.jordanscales.com/archive/2026/12/01  the plan as of 23:59 that day (New York)
@@ -61,7 +61,9 @@ kamal-proxy (HTTPS) → plan-web container runs web.py, public dir mounted read-
   limits, no request logging. Only `/` and real calendar dates map to files.
   The calendar page is built only from numbers and month names (days with a
   snapshot become links, today is highlighted in New York time); it never
-  embeds plan text, and its CSP allows no scripts.
+  embeds plan text, and its CSP allows no scripts. For browsers (`Accept:
+  text/html`), `/` wraps the HTML-escaped plan in the same page under a grey
+  `# finger @plan.jordanscales.com` comment; everything else gets plain text.
 - **Hostname.** The apex `jordanscales.com` is on Netlify, and DNS can't route
   by port, so `plan.jordanscales.com` is an unproxied IPv4 A record to Hetzner.
   No AAAA record. Leave the apex and other hosted services alone.

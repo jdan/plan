@@ -187,3 +187,10 @@ snapshot are links to their text page; today is highlighted. The page is HTML
 built only from digits and month names (no plan text, no scripts, CSP
 `default-src 'none'`), with a light/dark scheme and a font that scales to fit
 narrow screens. Day pages remain plain text.
+
+## 2026-12-03 — finger hint on the live page
+
+At Jordan's request, browsers visiting `/` get an HTML page: a grey
+`# finger @plan.jordanscales.com` comment, then the HTML-escaped plan in a
+`<pre>`. Requests without `text/html` in `Accept` (curl, scripts) still get the
+exact plain text; responses send `Vary: Accept`. Day pages are still plain text.

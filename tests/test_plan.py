@@ -156,6 +156,21 @@ class WebTests(TempDir):
     def test_live_plan(self):
         self.assertEqual(self.get("/"), (200, "text/plain; charset=utf-8", b"Live plan\n"))
 
+    def test_live_plan_for_browsers(self):
+        (self.public / "plan.txt").write_text("Live <b>plan</b> & more\n")
+        request = urllib.request.Request(self.base + "/", headers={"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"})
+        with urllib.request.urlopen(request, timeout=5) as reply:
+            self.assertEqual(reply.headers["Content-Type"], "text/html; charset=utf-8")
+            self.assertEqual(reply.headers["Vary"], "Accept")
+            page = reply.read().decode()
+        self.assertIn('<span class="comment"># finger @plan.jordanscales.com</span>\n\nLive &lt;b&gt;plan&lt;/b&gt; &amp; more\n</pre>', page)
+        self.assertNotIn("<b>", page)
+
+    def test_live_plan_for_curl_is_unchanged(self):
+        request = urllib.request.Request(self.base + "/", headers={"Accept": "*/*"})
+        with urllib.request.urlopen(request, timeout=5) as reply:
+            self.assertEqual((reply.headers["Content-Type"], reply.read()), ("text/plain; charset=utf-8", b"Live plan\n"))
+
     def test_archived_day(self):
         for path in ["/archive/2026/12/01", "/archive/2026/12/01/", "/archive/2026/12/01?x=1"]:
             with self.subTest(path=path):
