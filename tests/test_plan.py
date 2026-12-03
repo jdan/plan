@@ -166,6 +166,23 @@ class WebTests(TempDir):
         self.assertIn('<span class="comment"># finger @plan.jordanscales.com\n# <a href="/archive">archive</a></span>\n\nLive &lt;b&gt;plan&lt;/b&gt; &amp; more\n</pre>', page)
         self.assertNotIn("<b>", page)
 
+    def test_archived_day_for_browsers(self):
+        request = urllib.request.Request(self.base + "/archive/2026/12/01", headers={"Accept": "text/html"})
+        with urllib.request.urlopen(request, timeout=5) as reply:
+            self.assertEqual(reply.headers["Content-Type"], "text/html; charset=utf-8")
+            page = reply.read().decode()
+        self.assertIn("<title>plan · 2026-12-01</title>", page)
+        self.assertIn('<span class="comment"># Tuesday, December 1, 2026\n'
+                      '# <a href="/archive/2026">archive</a></span>\n\nDecember first ☕\n</pre>', page)
+        self.assertNotIn("finger @plan", page.split("<pre>")[1])
+
+    def test_missing_day_for_browsers_is_404(self):
+        request = urllib.request.Request(self.base + "/archive/2026/12/02", headers={"Accept": "text/html"})
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(request, timeout=5)
+        with caught.exception as error:
+            self.assertEqual(error.code, 404)
+
     def test_live_plan_for_curl_is_unchanged(self):
         request = urllib.request.Request(self.base + "/", headers={"Accept": "*/*"})
         with urllib.request.urlopen(request, timeout=5) as reply:

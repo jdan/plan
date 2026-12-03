@@ -193,4 +193,11 @@ narrow screens. Day pages remain plain text.
 At Jordan's request, browsers visiting `/` get an HTML page: a grey
 `# finger @plan.jordanscales.com` comment, then the HTML-escaped plan in a
 `<pre>`. Requests without `text/html` in `Accept` (curl, scripts) still get the
-exact plain text; responses send `Vary: Accept`. Day pages are still plain text.
+exact plain text; responses send `Vary: Accept`.
+
+## 2026-12-03 — day pages match the live page
+
+Browsers visiting `/archive/YYYY/MM/DD` get the live page's layout: a grey
+`# Wednesday, December 2, 2026` heading instead of the finger command (which
+only shows the live plan), and a grey `# archive` link to that year's calendar.
+Plain-text requests are unchanged, and a missing day is still a 404.

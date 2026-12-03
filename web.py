@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Serve the live plan at / (HTML for browsers, plain text otherwise), a `cal -y` style year at /archive[/YYYY], and daily
-snapshots at /archive/YYYY/MM/DD.
+"""Serve the live plan at /, a `cal -y` style year at /archive[/YYYY], and daily
+snapshots at /archive/YYYY/MM/DD. Plans are HTML for browsers, plain text otherwise.
 
 Runs in the plan-web container behind kamal-proxy, which terminates TLS.
 Locally: python3 web.py /path/to/public-dir 8000
@@ -95,10 +95,18 @@ def render_year(year: int, archived: set[datetime.date], today: datetime.date) -
     return "\n".join(rows)
 
 
-def render_plan(text: str) -> str:
-    comments = ('<span class="comment"># finger @plan.jordanscales.com\n'
-                '# <a href="/archive">archive</a></span>')
+def render_plan(text: str, heading: str, archive: str = "/archive") -> str:
+    """The plan under two grey comment lines. `heading` must already be safe HTML."""
+    comments = f'<span class="comment"># {heading}\n# <a href="{archive}">archive</a></span>'
     return comments + "\n\n" + html.escape(text.rstrip("\n"), quote=False)
+
+
+def plan_page(file: Path, title: str, heading: str, archive: str = "/archive") -> tuple[int, str, bytes]:
+    try:
+        text = file.read_bytes().decode("utf-8")
+    except (OSError, UnicodeError):
+        return NOT_FOUND
+    return 200, HTML, PAGE.format(title=title, body=render_plan(text, heading, archive)).encode()
 
 
 def route(root: Path, path: str, today: datetime.date | None = None, accept: str = "") -> tuple[int, str, bytes]:
@@ -106,11 +114,7 @@ def route(root: Path, path: str, today: datetime.date | None = None, accept: str
     if path == "/":
         file = root / "plan.txt"
         if "text/html" in accept:
-            try:
-                text = file.read_bytes().decode("utf-8")
-            except (OSError, UnicodeError):
-                return NOT_FOUND
-            return 200, HTML, PAGE.format(title="plan", body=render_plan(text)).encode()
+            return plan_page(file, "plan", "finger @plan.jordanscales.com")
     elif match := YEAR.fullmatch(path):
         today = today or datetime.datetime.now(TIMEZONE).date()
         year = int(match.group(1) or today.year)
@@ -120,9 +124,13 @@ def route(root: Path, path: str, today: datetime.date | None = None, accept: str
         return 200, HTML, page.encode()
     elif match := DAY.fullmatch(path):
         try:
-            file = day_file(root, datetime.date(*map(int, match.groups())))
+            day = datetime.date(*map(int, match.groups()))
         except ValueError:
             return NOT_FOUND
+        file = day_file(root, day)
+        if "text/html" in accept:
+            heading = f"{day:%A, %B} {day.day}, {day:%Y}"
+            return plan_page(file, f"plan · {day:%Y-%m-%d}", heading, f"/archive/{day:%Y}")
     else:
         return NOT_FOUND
     try:
