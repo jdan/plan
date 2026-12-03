@@ -177,6 +177,14 @@ class WebTests(TempDir):
                       '# <a href="/archive/2026">archive</a></span>\n\nDecember first ☕\n</pre>', page)
         self.assertNotIn("finger @plan", page.split('<pre class="plan">')[1])
 
+    def test_txt_is_always_raw_text(self):
+        for accept in ["text/html", "*/*", ""]:
+            with self.subTest(accept=accept):
+                request = urllib.request.Request(self.base + "/archive/2026/12/01.txt", headers={"Accept": accept})
+                with urllib.request.urlopen(request, timeout=5) as reply:
+                    self.assertEqual(reply.headers["Content-Type"], "text/plain; charset=utf-8")
+                    self.assertEqual(reply.read(), "December first ☕\n".encode())
+
     def test_missing_day_for_browsers_is_404(self):
         request = urllib.request.Request(self.base + "/archive/2026/12/02", headers={"Accept": "text/html"})
         with self.assertRaises(urllib.error.HTTPError) as caught:
@@ -197,7 +205,7 @@ class WebTests(TempDir):
 
     def test_missing_or_invalid_paths(self):
         for path in ["/archive/2026/12/02", "/archive/2026/02/30", "/archive/2026/12/1",
-                     "/secret.txt", "/plan.txt", "/archive/2026/12/01.txt", "/archive/../secret.txt",
+                     "/secret.txt", "/plan.txt", "/archive/2026/12/02.txt", "/archive/2026/12/01.txt/", "/archive/../secret.txt",
                      "/archive/2026/12/%2e%2e", "/archive/0000", "/archive/26", "/archive/2026/12"]:
             with self.subTest(path=path):
                 self.assertEqual(self.get(path)[:2], (404, "text/plain; charset=utf-8"))

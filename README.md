@@ -9,6 +9,7 @@ https://plan.jordanscales.com/                    the live plan (plain text for 
 https://plan.jordanscales.com/archive             this year as a `cal -y` calendar
 https://plan.jordanscales.com/archive/2026        any year (< and > move between years)
 https://plan.jordanscales.com/archive/2026/12/01  the plan as of 23:59 that day (New York)
+https://plan.jordanscales.com/archive/2026/12/01.txt  that day's raw text, always text/plain
 ```
 
 Finger also answers `plan`, `me`, and `/W plan`; anything else gets

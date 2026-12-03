@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Serve the live plan at /, a `cal -y` style year at /archive[/YYYY], and daily
-snapshots at /archive/YYYY/MM/DD. Plans are HTML for browsers, plain text otherwise.
+snapshots at /archive/YYYY/MM/DD. Plans are HTML for browsers, plain text otherwise;
+/archive/YYYY/MM/DD.txt is always the raw snapshot.
 
 Runs in the plan-web container behind kamal-proxy, which terminates TLS.
 Locally: python3 web.py /path/to/public-dir 8000
@@ -17,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 TIMEZONE = ZoneInfo("America/New_York")
 YEAR = re.compile(r"/archive(?:/(\d{4}))?/?")
-DAY = re.compile(r"/archive/(\d{4})/(\d{2})/(\d{2})/?")
+DAY = re.compile(r"/archive/(\d{4})/(\d{2})/(\d{2})(/|\.txt)?")
 TEXT = "text/plain; charset=utf-8"
 HTML = "text/html; charset=utf-8"
 NOT_FOUND = (404, TEXT, b"Not found.\n")
@@ -153,11 +154,11 @@ def route(root: Path, path: str, today: datetime.date | None = None, accept: str
         return 200, HTML, page.encode()
     elif match := DAY.fullmatch(path):
         try:
-            day = datetime.date(*map(int, match.groups()))
+            day = datetime.date(*map(int, match.group(1, 2, 3)))
         except ValueError:
             return NOT_FOUND
         file = day_file(root, day)
-        if "text/html" in accept:
+        if "text/html" in accept and match.group(4) != ".txt":  # .txt is always plain text
             heading = f"{day:%A, %B} {day.day}, {day:%Y}"
             return plan_page(file, f"plan · {day:%Y-%m-%d}", heading, f"/archive/{day:%Y}")
     else:

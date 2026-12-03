@@ -240,3 +240,9 @@ checked in Dia by the agent.
 ## 2026-12-03 — footer wording
 
 The calendar footer link to `/` now reads "today’s plan" instead of "live plan".
+
+## 2026-12-03 — raw .txt day URLs
+
+`/archive/YYYY/MM/DD.txt` always returns the snapshot as `text/plain`, whatever
+the `Accept` header, with no comments or HTML. `/archive/YYYY/MM/DD` keeps the
+browser page. A missing day's `.txt` is a 404.
