@@ -246,3 +246,14 @@ The calendar footer link to `/` now reads "today’s plan" instead of "live plan
 `/archive/YYYY/MM/DD.txt` always returns the snapshot as `text/plain`, whatever
 the `Accept` header, with no comments or HTML. `/archive/YYYY/MM/DD` keeps the
 browser page. A missing day's `.txt` is a 404.
+
+## 2026-12-03 — RSS feed
+
+`/feed.xml` is RSS 2.0 with the latest 30 snapshots, newest first. RSS has no
+pagination (Atom's RFC 5005 paging is rarely supported by readers); readers keep
+items they have already fetched, and `/archive` holds the full history. Each
+item's title is the long date, its link and permalink guid are the day page,
+`pubDate` is 23:59 New York time that day (EST or EDT), and the description is
+the HTML-escaped plan in a `<pre>` with URLs linked. Every HTML page advertises
+the feed with `<link rel="alternate" type="application/rss+xml">`. Today
+appears in the feed only after its 23:59 snapshot.

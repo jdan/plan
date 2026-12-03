@@ -10,6 +10,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 
 from publish import MAX_BYTES, TIMEZONE, archive, validate
 from server import response
@@ -274,6 +275,62 @@ class WebTests(TempDir):
         with urllib.request.urlopen(self.base + "/archive/2026", timeout=5) as reply:
             self.assertEqual(reply.headers["Content-Security-Policy"], "default-src 'none'; style-src 'unsafe-inline'")
             self.assertEqual(reply.headers["X-Content-Type-Options"], "nosniff")
+
+
+class FeedTests(TempDir):
+    def snapshot(self, day, text):
+        path = self.public / f"archive/{day:%Y/%m/%d}.txt"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def feed(self):
+        status, content_type, body = route(self.public, "/feed.xml")
+        self.assertEqual((status, content_type), (200, "application/rss+xml; charset=utf-8"))
+        return ET.fromstring(body)
+
+    def test_newest_first_across_years(self):
+        for day in [datetime.date(2026, 12, 2), datetime.date(2027, 1, 1), datetime.date(2026, 12, 31)]:
+            self.snapshot(day, f"plan for {day}\n")
+        items = self.feed().findall("channel/item")
+        self.assertEqual([i.findtext("link") for i in items], [
+            "https://plan.jordanscales.com/archive/2027/01/01",
+            "https://plan.jordanscales.com/archive/2026/12/31",
+            "https://plan.jordanscales.com/archive/2026/12/02",
+        ])
+        first = items[0]
+        self.assertEqual(first.findtext("title"), "Friday, January 1, 2027")
+        self.assertEqual(first.findtext("guid"), first.findtext("link"))
+        self.assertEqual(first.findtext("pubDate"), "Fri, 01 Jan 2027 23:59:00 -0500")
+        self.assertEqual(self.feed().findtext("channel/lastBuildDate"), "Fri, 01 Jan 2027 23:59:00 -0500")
+
+    def test_summer_dates_use_daylight_time(self):
+        self.snapshot(datetime.date(2026, 7, 4), "fireworks\n")
+        self.assertEqual(self.feed().findtext("channel/item/pubDate"), "Sat, 04 Jul 2026 23:59:00 -0400")
+
+    def test_limited_to_latest_thirty(self):
+        start = datetime.date(2026, 1, 1)
+        for offset in range(40):
+            self.snapshot(start + datetime.timedelta(days=offset), "x\n")
+        items = self.feed().findall("channel/item")
+        self.assertEqual(len(items), 30)
+        self.assertTrue(items[0].findtext("link").endswith("2026/02/09"))
+        self.assertTrue(items[-1].findtext("link").endswith("2026/01/11"))
+
+    def test_description_is_escaped_html_with_links(self):
+        self.snapshot(datetime.date(2026, 12, 2), "<script>&\nsee https://x.com/a.\n")
+        description = self.feed().findtext("channel/item/description")
+        self.assertEqual(description, '<pre>&lt;script&gt;&amp;\nsee <a href="https://x.com/a">https://x.com/a</a>.</pre>')
+
+    def test_empty_archive(self):
+        channel = self.feed().find("channel")
+        self.assertEqual(channel.findall("item"), [])
+        self.assertIsNone(channel.find("lastBuildDate"))
+        self.assertEqual(channel.findtext("link"), "https://plan.jordanscales.com/")
+
+    def test_pages_advertise_the_feed(self):
+        (self.public / "plan.txt").write_text("hi\n")
+        page = route(self.public, "/", accept="text/html")[2].decode()
+        self.assertIn('<link rel="alternate" type="application/rss+xml" title="plan" href="/feed.xml">', page)
 
 
 class LinkifyTests(unittest.TestCase):

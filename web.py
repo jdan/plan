@@ -9,11 +9,13 @@ Locally: python3 web.py /path/to/public-dir 8000
 
 import calendar
 import datetime
+from email.utils import format_datetime
 import html
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import re
 import sys
+from xml.sax.saxutils import escape as xml_escape
 from zoneinfo import ZoneInfo
 
 TIMEZONE = ZoneInfo("America/New_York")
@@ -21,6 +23,9 @@ YEAR = re.compile(r"/archive(?:/(\d{4}))?/?")
 DAY = re.compile(r"/archive/(\d{4})/(\d{2})/(\d{2})(/|\.txt)?")
 TEXT = "text/plain; charset=utf-8"
 HTML = "text/html; charset=utf-8"
+RSS = "application/rss+xml; charset=utf-8"
+SITE = "https://plan.jordanscales.com"
+FEED_ITEMS = 30
 NOT_FOUND = (404, TEXT, b"Not found.\n")
 
 URL = re.compile(r"https?://[^\s<>\"']+")
@@ -31,6 +36,7 @@ PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <title>{title}</title>
+<link rel="alternate" type="application/rss+xml" title="plan" href="/feed.xml">
 <style>
 :root {{ color-scheme: light dark; --fg: #222; --bg: #fff; --dim: #888; --link: #0645ad; }}
 @media (prefers-color-scheme: dark) {{ :root {{ --fg: #ddd; --bg: #111; --dim: #777; --link: #8ab4f8; }} }}
@@ -139,8 +145,56 @@ def plan_page(file: Path, title: str, heading: str, archive: str = "/archive") -
     return 200, HTML, PAGE.format(title=title, body=render_plan(text, heading, archive)).encode()
 
 
+def all_archived_days(root: Path) -> list[datetime.date]:
+    """Every snapshot date, newest first."""
+    days = []
+    for year in (root / "archive").glob("[0-9][0-9][0-9][0-9]"):
+        days += archived_days(root, int(year.name))
+    return sorted(days, reverse=True)
+
+
+def long_date(day: datetime.date) -> str:
+    return f"{day:%A, %B} {day.day}, {day:%Y}"
+
+
+def render_feed(root: Path) -> bytes:
+    """RSS 2.0: the latest FEED_ITEMS snapshots, newest first. RSS has no
+    pagination; readers keep what they have seen, and /archive has the rest."""
+    def snapshot_time(day: datetime.date) -> str:
+        return format_datetime(datetime.datetime.combine(day, datetime.time(23, 59), TIMEZONE))
+
+    days = all_archived_days(root)[:FEED_ITEMS]
+    items = []
+    for day in days:
+        try:
+            text = day_file(root, day).read_bytes().decode("utf-8")
+        except (OSError, UnicodeError):
+            continue
+        url = f"{SITE}/archive/{day:%Y/%m/%d}"
+        body = f"<pre>{linkify(text.rstrip(chr(10)))}</pre>"
+        items.append(
+            "<item>"
+            f"<title>{xml_escape(long_date(day))}</title>"
+            f"<link>{url}</link><guid isPermaLink=\"true\">{url}</guid>"
+            f"<pubDate>{snapshot_time(day)}</pubDate>"
+            f"<description>{xml_escape(body)}</description>"
+            "</item>")
+    newest = f"<lastBuildDate>{snapshot_time(days[0])}</lastBuildDate>" if days else ""
+    return ('<?xml version="1.0" encoding="utf-8"?>\n'
+            '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>'
+            "<title>plan</title>"
+            f"<link>{SITE}/</link>"
+            "<description>Daily snapshots of finger @plan.jordanscales.com, taken at 23:59 New York time.</description>"
+            f'<atom:link href="{SITE}/feed.xml" rel="self" type="application/rss+xml"/>'
+            + newest
+            + "".join(items) +
+            "</channel></rss>\n").encode()
+
+
 def route(root: Path, path: str, today: datetime.date | None = None, accept: str = "") -> tuple[int, str, bytes]:
     path = path.split("?", 1)[0]
+    if path == "/feed.xml":
+        return 200, RSS, render_feed(root)
     if path == "/":
         file = root / "plan.txt"
         if "text/html" in accept:
@@ -159,7 +213,7 @@ def route(root: Path, path: str, today: datetime.date | None = None, accept: str
             return NOT_FOUND
         file = day_file(root, day)
         if "text/html" in accept and match.group(4) != ".txt":  # .txt is always plain text
-            heading = f"{day:%A, %B} {day.day}, {day:%Y}"
+            heading = long_date(day)
             return plan_page(file, f"plan · {day:%Y-%m-%d}", heading, f"/archive/{day:%Y}")
     else:
         return NOT_FOUND
