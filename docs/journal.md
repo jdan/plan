@@ -222,3 +222,8 @@ iOS Safari turned calendar rows into tappable phone numbers. Every HTML page now
 sends `<meta name="format-detection" content="telephone=no, date=no,
 address=no, email=no">`. Verified in the served HTML; not yet re-checked on an
 iPhone.
+
+## 2026-12-03 — today links to the live plan
+
+In the calendar, today's highlighted date links to `/` (the live plan) instead
+of its archive page, even after the 23:59 snapshot exists for it.

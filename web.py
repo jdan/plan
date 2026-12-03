@@ -74,10 +74,10 @@ def render_month(year: int, month: int, archived: set[datetime.date], today: dat
         if day.month != month:
             return "  "
         pad, number = (" " if day.day < 10 else ""), str(day.day)
-        if day in archived:
+        if day == today:  # today's page is the live plan
+            number = f'<span class="today"><a href="/" title="today">{number}</a></span>'
+        elif day in archived:
             number = f'<a href="/archive/{day:%Y/%m/%d}">{number}</a>'
-        if day == today:
-            number = f'<span class="today">{number}</span>'
         return pad + number
 
     weeks = calendar.Calendar(firstweekday=6).monthdatescalendar(year, month)
