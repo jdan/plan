@@ -36,6 +36,7 @@ a {{ color: var(--link); font-weight: bold; }}
 .today {{ background: var(--fg); color: var(--bg); }}
 .today a {{ color: inherit; }}
 .comment {{ color: var(--dim); }}
+.comment a {{ color: inherit; font-weight: normal; }}
 </style>
 <pre>
 {body}
@@ -95,8 +96,9 @@ def render_year(year: int, archived: set[datetime.date], today: datetime.date) -
 
 
 def render_plan(text: str) -> str:
-    comment = '<span class="comment"># finger @plan.jordanscales.com</span>'
-    return comment + "\n\n" + html.escape(text.rstrip("\n"), quote=False)
+    comments = ('<span class="comment"># finger @plan.jordanscales.com\n'
+                '# <a href="/archive">archive</a></span>')
+    return comments + "\n\n" + html.escape(text.rstrip("\n"), quote=False)
 
 
 def route(root: Path, path: str, today: datetime.date | None = None, accept: str = "") -> tuple[int, str, bytes]:

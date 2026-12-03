@@ -163,7 +163,7 @@ class WebTests(TempDir):
             self.assertEqual(reply.headers["Content-Type"], "text/html; charset=utf-8")
             self.assertEqual(reply.headers["Vary"], "Accept")
             page = reply.read().decode()
-        self.assertIn('<span class="comment"># finger @plan.jordanscales.com</span>\n\nLive &lt;b&gt;plan&lt;/b&gt; &amp; more\n</pre>', page)
+        self.assertIn('<span class="comment"># finger @plan.jordanscales.com\n# <a href="/archive">archive</a></span>\n\nLive &lt;b&gt;plan&lt;/b&gt; &amp; more\n</pre>', page)
         self.assertNotIn("<b>", page)
 
     def test_live_plan_for_curl_is_unchanged(self):

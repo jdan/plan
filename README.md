@@ -63,7 +63,8 @@ kamal-proxy (HTTPS) → plan-web container runs web.py, public dir mounted read-
   snapshot become links, today is highlighted in New York time); it never
   embeds plan text, and its CSP allows no scripts. For browsers (`Accept:
   text/html`), `/` wraps the HTML-escaped plan in the same page under a grey
-  `# finger @plan.jordanscales.com` comment; everything else gets plain text.
+  `# finger @plan.jordanscales.com` comment and a grey `# archive` link;
+  everything else gets plain text.
 - **Hostname.** The apex `jordanscales.com` is on Netlify, and DNS can't route
   by port, so `plan.jordanscales.com` is an unproxied IPv4 A record to Hetzner.
   No AAAA record. Leave the apex and other hosted services alone.
