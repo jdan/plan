@@ -245,6 +245,8 @@ class WebTests(TempDir):
             with self.subTest(path=path):
                 page = route(self.public, path, accept="text/html")[2].decode()
                 self.assertIn('<meta name="viewport" content="width=device-width, initial-scale=1">', page)
+                # iOS would otherwise link calendar rows as phone numbers.
+                self.assertIn('<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">', page)
                 self.assertIn("white-space: pre-wrap", page)
                 self.assertIn("repeat(auto-fill, 20ch)", page)
 

@@ -28,6 +28,7 @@ PAGE = """<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <title>{title}</title>
 <style>
 :root {{ color-scheme: light dark; --fg: #222; --bg: #fff; --dim: #888; --link: #0645ad; }}

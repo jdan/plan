@@ -215,3 +215,10 @@ Plain-text requests are unchanged, and a missing day is still a 404.
 - Verified with headless Chrome screenshots at 1200px and inside real 375px and
   360px iframes (Chrome's minimum window width makes plain narrow screenshots
   misleading). Not checked on a physical phone.
+
+## 2026-12-03 — no iOS phone-number links
+
+iOS Safari turned calendar rows into tappable phone numbers. Every HTML page now
+sends `<meta name="format-detection" content="telephone=no, date=no,
+address=no, email=no">`. Verified in the served HTML; not yet re-checked on an
+iPhone.
