@@ -12,7 +12,7 @@ import urllib.request
 
 from publish import MAX_BYTES, TIMEZONE, archive, validate
 from server import response
-from web import make_server, resolve
+from web import make_server, render_year, route
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -150,7 +150,8 @@ class WebTests(TempDir):
             with urllib.request.urlopen(self.base + path, timeout=5) as reply:
                 return reply.status, reply.headers["Content-Type"], reply.read()
         except urllib.error.HTTPError as error:
-            return error.code, error.headers["Content-Type"], error.read()
+            with error:
+                return error.code, error.headers["Content-Type"], error.read()
 
     def test_live_plan(self):
         self.assertEqual(self.get("/"), (200, "text/plain; charset=utf-8", b"Live plan\n"))
@@ -164,13 +165,43 @@ class WebTests(TempDir):
     def test_missing_or_invalid_paths(self):
         for path in ["/archive/2026/12/02", "/archive/2026/02/30", "/archive/2026/12/1",
                      "/secret.txt", "/plan.txt", "/archive/2026/12/01.txt", "/archive/../secret.txt",
-                     "/archive/2026/12/%2e%2e", "/archive"]:
+                     "/archive/2026/12/%2e%2e", "/archive/0000", "/archive/26", "/archive/2026/12"]:
             with self.subTest(path=path):
                 self.assertEqual(self.get(path)[:2], (404, "text/plain; charset=utf-8"))
 
-    def test_resolve_only_builds_dated_paths(self):
-        self.assertIsNone(resolve(self.public, "/archive/9999/99/99"))
-        self.assertEqual(resolve(self.public, "/archive/2026/01/09"), self.public / "archive/2026/01/09.txt")
+    def test_archive_calendar(self):
+        for path in ["/archive", "/archive/", "/archive/2026", "/archive/2026/"]:
+            with self.subTest(path=path):
+                self.assertEqual(self.get(path)[:2], (200, "text/html; charset=utf-8"))
+        status, _, body = self.get("/archive/2026")
+        page = body.decode()
+        self.assertIn('<a href="/archive/2026/12/01">1</a>', page)
+        self.assertNotIn('href="/archive/2026/12/02"', page)
+        self.assertIn('<a href="/archive/2025" title="2025">&lt;</a>  2026  <a href="/archive/2027"', page)
+        self.assertNotIn("December first", page)  # never embeds plan text
+
+    def test_archive_defaults_to_new_york_year(self):
+        status, _, body = route(self.public, "/archive", today=datetime.date(2026, 12, 3))
+        self.assertEqual(status, 200)
+        self.assertIn("<title>plan · 2026</title>", body.decode())
+        self.assertIn('<span class="today">3</span>', body.decode())
+
+    def test_empty_year_has_no_links(self):
+        page = self.get("/archive/1999")[2].decode()
+        self.assertNotIn('href="/archive/1999/', page)
+        self.assertIn("1999", page)
+
+    def test_year_layout_matches_cal(self):
+        text = render_year(2026, set(), datetime.date(2000, 1, 1))
+        lines = text.splitlines()
+        self.assertEqual(lines[2], "      January               February               March")
+        self.assertEqual(lines[3], "Su Mo Tu We Th Fr Sa  " * 2 + "Su Mo Tu We Th Fr Sa")
+        self.assertEqual(lines[4], "             1  2  3   1  2  3  4  5  6  7   1  2  3  4  5  6  7")
+
+    def test_security_headers(self):
+        with urllib.request.urlopen(self.base + "/archive/2026", timeout=5) as reply:
+            self.assertEqual(reply.headers["Content-Security-Policy"], "default-src 'none'; style-src 'unsafe-inline'")
+            self.assertEqual(reply.headers["X-Content-Type-Options"], "nosniff")
 
 
 if __name__ == "__main__":

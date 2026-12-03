@@ -149,7 +149,6 @@ snapshot at 23:59 New York time on the server for now (maybe Git later).
 
 ### Future ideas (not implemented)
 
-- An `/archive` index page listing dates.
 - Moving snapshots to Git commits pushed from the Mac.
 
 ### Deployment result
@@ -173,3 +172,18 @@ snapshot at 23:59 New York time on the server for now (maybe Git later).
 - Neovim 0.11.6 with LazyVim loads `plugin/plan.lua`; with a fake `ssh` it sent
   identical bytes and showed both the success and failure notifications.
 - 21 local tests pass.
+
+### First snapshot
+
+- `plan-archive.timer` ran at 2026-12-03 04:59:00 UTC and wrote
+  `archive/2026/12/02.txt` (214 bytes). Verified from the journal and file list.
+
+## 2026-12-03 — archive calendar
+
+At Jordan's request, `/archive` shows the current New York year in the
+`cal -y` layout (Sunday first, 3 months across), and `/archive/YYYY` any year
+from 0001 to 9999, with `<` and `>` links to the neighboring years. Days with a
+snapshot are links to their text page; today is highlighted. The page is HTML
+built only from digits and month names (no plan text, no scripts, CSP
+`default-src 'none'`), with a light/dark scheme and a font that scales to fit
+narrow screens. Day pages remain plain text.
