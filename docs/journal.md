@@ -236,3 +236,7 @@ as phone numbers, so it evidently runs its own detection. Each month is now a
 node ever holds more than one number (a test checks this). It looks the same.
 Copying the calendar as text no longer keeps the spaces between days. Not
 checked in Dia by the agent.
+
+## 2026-12-03 — footer wording
+
+The calendar footer link to `/` now reads "today’s plan" instead of "live plan".
