@@ -201,3 +201,17 @@ Browsers visiting `/archive/YYYY/MM/DD` get the live page's layout: a grey
 `# Wednesday, December 2, 2026` heading instead of the finger command (which
 only shows the live plan), and a grey `# archive` link to that year's calendar.
 Plain-text requests are unchanged, and a missing day is still a 404.
+
+## 2026-12-03 — clickable URLs and mobile layout
+
+- In the HTML pages, `http://` and `https://` URLs in the plan become links.
+  Trailing punctuation and an unmatched `)` or `]` stay outside the link, so
+  `(https://…/Front%20Page)` works. Other schemes are left as text; quotes and
+  `<` end a URL; everything is HTML-escaped. Plain-text responses are unchanged.
+- Mobile: plan text is 15–16px and wraps (`pre-wrap`, long URLs break anywhere)
+  instead of overflowing. The calendar is now 12 month blocks in a CSS grid,
+  three across up to 64 characters wide (the same `cal -y` look on desktop),
+  two or one on narrow screens, at 13px below 480px.
+- Verified with headless Chrome screenshots at 1200px and inside real 375px and
+  360px iframes (Chrome's minimum window width makes plain narrow screenshots
+  misleading). Not checked on a physical phone.

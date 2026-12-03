@@ -12,7 +12,7 @@ import urllib.request
 
 from publish import MAX_BYTES, TIMEZONE, archive, validate
 from server import response
-from web import make_server, render_year, route
+from web import linkify, make_server, render_month, render_year, route
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -174,7 +174,7 @@ class WebTests(TempDir):
         self.assertIn("<title>plan · 2026-12-01</title>", page)
         self.assertIn('<span class="comment"># Tuesday, December 1, 2026\n'
                       '# <a href="/archive/2026">archive</a></span>\n\nDecember first ☕\n</pre>', page)
-        self.assertNotIn("finger @plan", page.split("<pre>")[1])
+        self.assertNotIn("finger @plan", page.split('<pre class="plan">')[1])
 
     def test_missing_day_for_browsers_is_404(self):
         request = urllib.request.Request(self.base + "/archive/2026/12/02", headers={"Accept": "text/html"})
@@ -223,17 +223,54 @@ class WebTests(TempDir):
         self.assertNotIn('href="/archive/1999/', page)
         self.assertIn("1999", page)
 
-    def test_year_layout_matches_cal(self):
-        text = render_year(2026, set(), datetime.date(2000, 1, 1))
-        lines = text.splitlines()
-        self.assertEqual(lines[2], "      January               February               March")
-        self.assertEqual(lines[3], "Su Mo Tu We Th Fr Sa  " * 2 + "Su Mo Tu We Th Fr Sa")
-        self.assertEqual(lines[4], "             1  2  3   1  2  3  4  5  6  7   1  2  3  4  5  6  7")
+    def test_month_layout_matches_cal(self):
+        self.assertEqual(render_month(2026, 2, set(), datetime.date(2000, 1, 1)).split("\n"), [
+            "      February",
+            "Su Mo Tu We Th Fr Sa",
+            " 1  2  3  4  5  6  7",
+            " 8  9 10 11 12 13 14",
+            "15 16 17 18 19 20 21",
+            "22 23 24 25 26 27 28",
+            "",
+            "",
+        ])
+
+    def test_year_is_twelve_month_blocks_in_a_grid(self):
+        page = render_year(2026, set(), datetime.date(2000, 1, 1))
+        self.assertEqual(page.count('<pre class="month">'), 12)
+        self.assertIn('<div class="months">', page)
+
+    def test_pages_are_mobile_friendly(self):
+        for path in ["/", "/archive/2026", "/archive/2026/12/01"]:
+            with self.subTest(path=path):
+                page = route(self.public, path, accept="text/html")[2].decode()
+                self.assertIn('<meta name="viewport" content="width=device-width, initial-scale=1">', page)
+                self.assertIn("white-space: pre-wrap", page)
+                self.assertIn("repeat(auto-fill, 20ch)", page)
 
     def test_security_headers(self):
         with urllib.request.urlopen(self.base + "/archive/2026", timeout=5) as reply:
             self.assertEqual(reply.headers["Content-Security-Policy"], "default-src 'none'; style-src 'unsafe-inline'")
             self.assertEqual(reply.headers["X-Content-Type-Options"], "nosniff")
+
+
+class LinkifyTests(unittest.TestCase):
+    def test_urls_become_links(self):
+        self.assertEqual(linkify("see https://a.com/x."), 'see <a href="https://a.com/x">https://a.com/x</a>.')
+
+    def test_unmatched_closing_paren_stays_outside(self):
+        self.assertEqual(linkify("(https://c.org/view/Front%20Page) ok"),
+                         '(<a href="https://c.org/view/Front%20Page">https://c.org/view/Front%20Page</a>) ok')
+        self.assertEqual(linkify("https://w.org/Foo_(bar)"), '<a href="https://w.org/Foo_(bar)">https://w.org/Foo_(bar)</a>')
+
+    def test_text_is_escaped_and_quotes_end_urls(self):
+        self.assertEqual(linkify('a&b <i> https://x.com/?a=1&b=2"onclick=1'),
+                         'a&amp;b &lt;i&gt; <a href="https://x.com/?a=1&amp;b=2">https://x.com/?a=1&amp;b=2</a>"onclick=1')
+
+    def test_only_http_and_https(self):
+        for text in ["javascript:alert(1)", "ftp://x.com", "data:text/html,hi", "http://", "https://."]:
+            with self.subTest(text=text):
+                self.assertNotIn("<a", linkify(text))
 
 
 if __name__ == "__main__":

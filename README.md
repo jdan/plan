@@ -67,6 +67,9 @@ kamal-proxy (HTTPS) → plan-web container runs web.py, public dir mounted read-
   everything else gets plain text. Day pages use the same layout, with the
   date (for example `# Wednesday, December 2, 2026`) in place of the finger
   command and the archive link pointing to that year.
+  In HTML, `http(s)://` URLs in the plan become links; nothing else is
+  interpreted. Pages work on phones: plan text wraps, and the calendar shows
+  three months across on wide screens and two or one on narrow ones.
 - **Hostname.** The apex `jordanscales.com` is on Netlify, and DNS can't route
   by port, so `plan.jordanscales.com` is an unproxied IPv4 A record to Hetzner.
   No AAAA record. Leave the apex and other hosted services alone.

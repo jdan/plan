@@ -22,6 +22,8 @@ TEXT = "text/plain; charset=utf-8"
 HTML = "text/html; charset=utf-8"
 NOT_FOUND = (404, TEXT, b"Not found.\n")
 
+URL = re.compile(r"https?://[^\s<>\"']+")
+
 PAGE = """<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
@@ -30,17 +32,22 @@ PAGE = """<!doctype html>
 <style>
 :root {{ color-scheme: light dark; --fg: #222; --bg: #fff; --dim: #888; --link: #0645ad; }}
 @media (prefers-color-scheme: dark) {{ :root {{ --fg: #ddd; --bg: #111; --dim: #777; --link: #8ab4f8; }} }}
-body {{ margin: 2rem 1rem; color: var(--fg); background: var(--bg); }}
-pre {{ font: clamp(9px, 2.3vw, 16px)/1.4 ui-monospace, Menlo, Consolas, monospace; margin: 0 auto; width: fit-content; }}
-a {{ color: var(--link); font-weight: bold; }}
+body {{ margin: 2rem 1rem; color: var(--fg); background: var(--bg);
+       font: 16px/1.45 ui-monospace, Menlo, Consolas, monospace; }}
+pre {{ font: inherit; margin: 0; }}
+a {{ color: var(--link); }}
+.plan {{ max-width: 80ch; margin: 0 auto; white-space: pre-wrap; overflow-wrap: anywhere; }}
+.comment, .comment a {{ color: var(--dim); }}
+.year {{ width: min(64ch, 100%); margin: 0 auto; }}
+.nav {{ text-align: center; margin-bottom: 1.45em; }}
+.nav a, .month a {{ font-weight: bold; }}
+.months {{ display: grid; grid-template-columns: repeat(auto-fill, 20ch); gap: 1.45em 2ch; justify-content: center; }}
 .today {{ background: var(--fg); color: var(--bg); }}
 .today a {{ color: inherit; }}
-.comment {{ color: var(--dim); }}
-.comment a {{ color: inherit; font-weight: normal; }}
+.foot {{ display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2ch; margin-top: 1.45em; }}
+@media (max-width: 30rem) {{ body {{ font-size: 15px; }} .year {{ font-size: 13px; }} }}
 </style>
-<pre>
 {body}
-</pre>
 </html>
 """
 
@@ -59,12 +66,11 @@ def archived_days(root: Path, year: int) -> set[datetime.date]:
     return days
 
 
-def render_year(year: int, archived: set[datetime.date], today: datetime.date) -> str:
-    """A `cal -y` layout: 3 months across, 20 columns each, Sunday first.
-    Every character comes from numbers and month names; no file content."""
+def render_month(year: int, month: int, archived: set[datetime.date], today: datetime.date) -> str:
+    """One month as `cal` prints it: 20 columns, Sunday first, always 6 weeks tall."""
 
-    def cell(day: datetime.date | None) -> str:
-        if day is None:
+    def cell(day: datetime.date) -> str:
+        if day.month != month:
             return "  "
         pad, number = (" " if day.day < 10 else ""), str(day.day)
         if day in archived:
@@ -73,32 +79,49 @@ def render_year(year: int, archived: set[datetime.date], today: datetime.date) -
             number = f'<span class="today">{number}</span>'
         return pad + number
 
-    months = []
-    for month in range(1, 13):
-        weeks = calendar.Calendar(firstweekday=6).monthdatescalendar(year, month)
-        lines = [calendar.month_name[month].center(20).rstrip().ljust(20), "Su Mo Tu We Th Fr Sa"]
-        for week in weeks:
-            lines.append(" ".join(cell(d if d.month == month else None) for d in week))
-        lines += [" " * 20] * (8 - len(lines))  # every month is 6 weeks tall
-        months.append(lines)
+    weeks = calendar.Calendar(firstweekday=6).monthdatescalendar(year, month)
+    lines = [calendar.month_name[month].center(20).rstrip(), "Su Mo Tu We Th Fr Sa"]
+    lines += [" ".join(cell(day) for day in week).rstrip() for week in weeks]
+    lines += [""] * (8 - len(lines))
+    return "\n".join(lines)
 
+
+def render_year(year: int, archived: set[datetime.date], today: datetime.date) -> str:
+    """A `cal -y` year: 3 months across on wide screens, fewer on narrow ones.
+    Every character comes from numbers and month names; no file content."""
     previous = f'<a href="/archive/{year - 1}" title="{year - 1}">&lt;</a>' if year > 1 else " "
     following = f'<a href="/archive/{year + 1}" title="{year + 1}">&gt;</a>' if year < 9999 else " "
-    width = 3 * 20 + 2 * 2
-    header = " " * ((width - len("<  0000  >")) // 2) + f"{previous}  {year:04}  {following}"
-    rows = [header, ""]
-    for first in range(0, 12, 3):
-        rows += ["  ".join(parts).rstrip() for parts in zip(*months[first:first + 3])]
-        rows.append("")
-    finger = "finger @plan.jordanscales.com"
-    rows.append('<a href="/">live plan</a>' + " " * (width - len("live plan") - len(finger)) + finger)
-    return "\n".join(rows)
+    months = "\n".join(f'<pre class="month">{render_month(year, month, archived, today)}</pre>'
+                       for month in range(1, 13))
+    return (f'<main class="year">\n<pre class="nav">{previous}  {year:04}  {following}</pre>\n'
+            f'<div class="months">\n{months}\n</div>\n'
+            '<div class="foot"><a href="/">live plan</a><span>finger @plan.jordanscales.com</span></div>\n'
+            "</main>")
+
+
+def linkify(text: str) -> str:
+    """HTML-escape plain text, turning http(s) URLs into links. Trailing
+    punctuation and an unmatched closing bracket stay outside the link."""
+    out, last = [], 0
+    for match in URL.finditer(text):
+        url = match.group()
+        while url and (url[-1] in ".,;:!?" or (url[-1] == ")" and url.count(")") > url.count("("))
+                       or (url[-1] == "]" and url.count("]") > url.count("["))):
+            url = url[:-1]
+        if url.endswith("://"):  # nothing left after trimming
+            continue
+        start = match.start()
+        out.append(html.escape(text[last:start], quote=False))
+        out.append(f'<a href="{html.escape(url)}">{html.escape(url, quote=False)}</a>')
+        last = start + len(url)
+    out.append(html.escape(text[last:], quote=False))
+    return "".join(out)
 
 
 def render_plan(text: str, heading: str, archive: str = "/archive") -> str:
     """The plan under two grey comment lines. `heading` must already be safe HTML."""
     comments = f'<span class="comment"># {heading}\n# <a href="{archive}">archive</a></span>'
-    return comments + "\n\n" + html.escape(text.rstrip("\n"), quote=False)
+    return f'<pre class="plan">\n{comments}\n\n{linkify(text.rstrip(chr(10)))}\n</pre>'
 
 
 def plan_page(file: Path, title: str, heading: str, archive: str = "/archive") -> tuple[int, str, bytes]:
