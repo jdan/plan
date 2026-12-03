@@ -4,6 +4,7 @@ import io
 from pathlib import Path
 import subprocess
 import sys
+import re
 import tempfile
 import threading
 import unittest
@@ -230,20 +231,25 @@ class WebTests(TempDir):
         self.assertIn("1999", page)
 
     def test_month_layout_matches_cal(self):
-        self.assertEqual(render_month(2026, 2, set(), datetime.date(2000, 1, 1)).split("\n"), [
-            "      February",
-            "Su Mo Tu We Th Fr Sa",
-            " 1  2  3  4  5  6  7",
-            " 8  9 10 11 12 13 14",
-            "15 16 17 18 19 20 21",
-            "22 23 24 25 26 27 28",
-            "",
-            "",
-        ])
+        page = render_month(2026, 2, set(), datetime.date(2000, 1, 1))
+        cells = re.findall(r"<span>([^<]*)</span>", page)
+        self.assertIn('<div class="name">February</div>', page)
+        self.assertEqual(len(cells), 49)  # weekday names + always 6 weeks
+        self.assertEqual(cells[:8], ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa", "1"])  # Feb 1, 2026 is a Sunday
+        self.assertEqual(cells[7:35], [str(day) for day in range(1, 29)])
+        self.assertEqual(set(cells[35:]), {""})
+
+    def test_no_text_has_two_numbers(self):
+        """Phone-number detectors (iOS, Dia) need a run of digits in one text node."""
+        today = datetime.date(2026, 12, 3)
+        page = route(self.public, "/archive/2026", today=today)[2].decode()
+        visible = page.split("</style>")[1]
+        for text in re.findall(r">([^<]+)<", visible):
+            self.assertLessEqual(len(re.findall(r"\d+", text)), 1, text)
 
     def test_year_is_twelve_month_blocks_in_a_grid(self):
         page = render_year(2026, set(), datetime.date(2000, 1, 1))
-        self.assertEqual(page.count('<pre class="month">'), 12)
+        self.assertEqual(page.count('<div class="month">'), 12)
         self.assertIn('<div class="months">', page)
 
     def test_pages_are_mobile_friendly(self):

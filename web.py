@@ -42,6 +42,9 @@ a {{ color: var(--link); }}
 .year {{ width: min(64ch, 100%); margin: 0 auto; }}
 .nav {{ text-align: center; margin-bottom: 1.45em; }}
 .nav a, .month a {{ font-weight: bold; }}
+.month {{ width: 20ch; }}
+.name {{ text-align: center; }}
+.days {{ display: grid; grid-template-columns: repeat(7, 2ch); column-gap: 1ch; grid-auto-rows: 1.45em; justify-items: end; }}
 .months {{ display: grid; grid-template-columns: repeat(auto-fill, 20ch); gap: 1.45em 2ch; justify-content: center; }}
 .today {{ background: var(--fg); color: var(--bg); }}
 .today a {{ color: inherit; }}
@@ -68,23 +71,26 @@ def archived_days(root: Path, year: int) -> set[datetime.date]:
 
 
 def render_month(year: int, month: int, archived: set[datetime.date], today: datetime.date) -> str:
-    """One month as `cal` prints it: 20 columns, Sunday first, always 6 weeks tall."""
+    """One month laid out like `cal`: a 7-column grid, Sunday first, always 6
+    weeks tall. Each day is its own grid cell, so no browser's phone-number
+    detection ever sees a run of digits."""
 
     def cell(day: datetime.date) -> str:
         if day.month != month:
-            return "  "
-        pad, number = (" " if day.day < 10 else ""), str(day.day)
+            return "<span></span>"
+        number = str(day.day)
         if day == today:  # today's page is the live plan
-            number = f'<span class="today"><a href="/" title="today">{number}</a></span>'
-        elif day in archived:
-            number = f'<a href="/archive/{day:%Y/%m/%d}">{number}</a>'
-        return pad + number
+            return f'<span class="today"><a href="/" title="today">{number}</a></span>'
+        if day in archived:
+            return f'<span><a href="/archive/{day:%Y/%m/%d}">{number}</a></span>'
+        return f"<span>{number}</span>"
 
     weeks = calendar.Calendar(firstweekday=6).monthdatescalendar(year, month)
-    lines = [calendar.month_name[month].center(20).rstrip(), "Su Mo Tu We Th Fr Sa"]
-    lines += [" ".join(cell(day) for day in week).rstrip() for week in weeks]
-    lines += [""] * (8 - len(lines))
-    return "\n".join(lines)
+    cells = [f"<span>{name}</span>" for name in ("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa")]
+    cells += [cell(day) for week in weeks for day in week]
+    cells += ["<span></span>"] * (7 * 7 - len(cells))
+    return (f'<div class="month"><div class="name">{calendar.month_name[month]}</div>'
+            f'<div class="days">{"".join(cells)}</div></div>')
 
 
 def render_year(year: int, archived: set[datetime.date], today: datetime.date) -> str:
@@ -92,8 +98,7 @@ def render_year(year: int, archived: set[datetime.date], today: datetime.date) -
     Every character comes from numbers and month names; no file content."""
     previous = f'<a href="/archive/{year - 1}" title="{year - 1}">&lt;</a>' if year > 1 else " "
     following = f'<a href="/archive/{year + 1}" title="{year + 1}">&gt;</a>' if year < 9999 else " "
-    months = "\n".join(f'<pre class="month">{render_month(year, month, archived, today)}</pre>'
-                       for month in range(1, 13))
+    months = "\n".join(render_month(year, month, archived, today) for month in range(1, 13))
     return (f'<main class="year">\n<pre class="nav">{previous}  {year:04}  {following}</pre>\n'
             f'<div class="months">\n{months}\n</div>\n'
             '<div class="foot"><a href="/">live plan</a><span>finger @plan.jordanscales.com</span></div>\n'

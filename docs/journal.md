@@ -227,3 +227,12 @@ iPhone.
 
 In the calendar, today's highlighted date links to `/` (the live plan) instead
 of its archive page, even after the 23:59 snapshot exists for it.
+
+## 2026-12-03 — calendar cells for Dia
+
+The `format-detection` meta fixed iOS Safari, but Dia still linked calendar rows
+as phone numbers, so it evidently runs its own detection. Each month is now a
+7-column CSS grid with every weekday name and day in its own element, so no text
+node ever holds more than one number (a test checks this). It looks the same.
+Copying the calendar as text no longer keeps the spaces between days. Not
+checked in Dia by the agent.
