@@ -4,7 +4,7 @@ A tiny public workbench for Jordan Scales: one text file, `~/.plan`, published o
 save, with a daily archive. Python standard library only.
 
 ```text
-finger @plan.jordanscales.com
+$ finger @plan.jordanscales.com
 https://plan.jordanscales.com/                    the live plan (plain text for curl)
 https://plan.jordanscales.com/archive             this year as a `cal -y` calendar
 https://plan.jordanscales.com/archive/2026        any year (< and > move between years)
