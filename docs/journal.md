@@ -273,3 +273,10 @@ attribute-escaped. Not checked in a real preview (iMessage, Slack, etc.) yet.
 The homepage's first grey line is now `$ finger @plan.jordanscales.com`
 instead of `# finger …`, so it reads as a command to type rather than a note.
 Day pages keep `# <date>`; the `# archive` line is unchanged.
+
+## 2026-12-04 — homepage date, "latest plan"
+
+The homepage now starts with a grey `# <date>` line above the `$ finger` line.
+The date is when `plan.txt` was last saved (its mtime, in New York time), not
+today's date, so an unchanged plan isn't presented as today's. The calendar
+footer link reads "latest plan" (was "today’s plan") for the same reason.

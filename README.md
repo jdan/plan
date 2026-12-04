@@ -65,8 +65,9 @@ kamal-proxy (HTTPS) → plan-web container runs web.py, public dir mounted read-
   snapshot become links, today is highlighted in New York time and links
   to the live plan); it never
   embeds plan text, and its CSP allows no scripts. For browsers (`Accept:
-  text/html`), `/` wraps the HTML-escaped plan in the same page under a grey
-  `$ finger @plan.jordanscales.com` line and a grey `# archive` link;
+  text/html`), `/` wraps the HTML-escaped plan in the same page under grey lines:
+  the date it was last saved (New York), `$ finger @plan.jordanscales.com`,
+  and an `# archive` link;
   everything else gets plain text. Day pages use the same layout, with the
   date (for example `# Wednesday, December 2, 2026`) in place of the finger
   command and the archive link pointing to that year.

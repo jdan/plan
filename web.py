@@ -109,7 +109,7 @@ def render_year(year: int, archived: set[datetime.date], today: datetime.date) -
     months = "\n".join(render_month(year, month, archived, today) for month in range(1, 13))
     return (f'<main class="year">\n<pre class="nav">{previous}  {year:04}  {following}</pre>\n'
             f'<div class="months">\n{months}\n</div>\n'
-            '<div class="foot"><a href="/">today’s plan</a><span>finger @plan.jordanscales.com</span></div>\n'
+            '<div class="foot"><a href="/">latest plan</a><span>finger @plan.jordanscales.com</span></div>\n'
             "</main>")
 
 
@@ -133,7 +133,7 @@ def linkify(text: str) -> str:
 
 
 def render_plan(text: str, heading: str, archive: str = "/archive") -> str:
-    """The plan under two grey lines. `heading` is a whole line (with its own
+    """The plan under grey lines. `heading` is whole lines (each with its own
     `$ ` or `# ` prefix) and must already be safe HTML."""
     comments = f'<span class="comment">{heading}\n# <a href="{archive}">archive</a></span>'
     return f'<pre class="plan">\n{comments}\n\n{linkify(text.rstrip(chr(10)))}\n</pre>'
@@ -224,7 +224,12 @@ def route(root: Path, path: str, today: datetime.date | None = None, accept: str
     if path == "/":
         file = root / "plan.txt"
         if "text/html" in accept:
-            return plan_page(file, title="plan", heading="$ finger @plan.jordanscales.com", archive="/archive",
+            try:  # the date it was last saved (published), in New York
+                saved = datetime.datetime.fromtimestamp(file.stat().st_mtime, TIMEZONE).date()
+            except OSError:
+                return NOT_FOUND
+            heading = f"# {long_date(saved)}\n$ finger @plan.jordanscales.com"
+            return plan_page(file, title="plan", heading=heading, archive="/archive",
                              path="/", og_title="plan")
     elif match := YEAR.fullmatch(path):
         today = today or datetime.datetime.now(TIMEZONE).date()

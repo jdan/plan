@@ -2,6 +2,7 @@ from contextlib import redirect_stderr
 import datetime
 import html
 import io
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -161,12 +162,14 @@ class WebTests(TempDir):
 
     def test_live_plan_for_browsers(self):
         (self.public / "plan.txt").write_text("Live <b>plan</b> & more\n")
+        saved = datetime.datetime(2026, 12, 3, 23, 30, tzinfo=TIMEZONE).timestamp()  # already Dec 4 in UTC
+        os.utime(self.public / "plan.txt", (saved, saved))
         request = urllib.request.Request(self.base + "/", headers={"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"})
         with urllib.request.urlopen(request, timeout=5) as reply:
             self.assertEqual(reply.headers["Content-Type"], "text/html; charset=utf-8")
             self.assertEqual(reply.headers["Vary"], "Accept")
             page = reply.read().decode()
-        self.assertIn('<span class="comment">$ finger @plan.jordanscales.com\n# <a href="/archive">archive</a></span>\n\nLive &lt;b&gt;plan&lt;/b&gt; &amp; more\n</pre>', page)
+        self.assertIn('<span class="comment"># Thursday, December 3, 2026\n$ finger @plan.jordanscales.com\n# <a href="/archive">archive</a></span>\n\nLive &lt;b&gt;plan&lt;/b&gt; &amp; more\n</pre>', page)
         self.assertNotIn("<b>", page)
 
     def test_archived_day_for_browsers(self):
