@@ -78,7 +78,8 @@ def archived_days(root: Path, year: int) -> set[datetime.date]:
     return days
 
 
-def render_month(year: int, month: int, archived: set[datetime.date], today: datetime.date) -> str:
+def render_month(year: int, month: int, archived: set[datetime.date], today: datetime.date,
+                 saved_today: bool = False) -> str:
     """One month laid out like `cal`: a 7-column grid, Sunday first, always 6
     weeks tall. Each day is its own grid cell, so no browser's phone-number
     detection ever sees a run of digits."""
@@ -87,8 +88,10 @@ def render_month(year: int, month: int, archived: set[datetime.date], today: dat
         if day.month != month:
             return "<span></span>"
         number = str(day.day)
-        if day in archived:  # only days with a snapshot are links, today included
+        if day in archived:  # days with a snapshot link to it, today included
             number = f'<a href="/archive/{day:%Y/%m/%d}">{number}</a>'
+        elif day == today and saved_today:  # saved today, not yet archived: the live plan
+            number = f'<a href="/" title="latest plan">{number}</a>'
         return f'<span class="today">{number}</span>' if day == today else f"<span>{number}</span>"
 
     weeks = calendar.Calendar(firstweekday=6).monthdatescalendar(year, month)
@@ -99,12 +102,13 @@ def render_month(year: int, month: int, archived: set[datetime.date], today: dat
             f'<div class="days">{"".join(cells)}</div></div>')
 
 
-def render_year(year: int, archived: set[datetime.date], today: datetime.date) -> str:
+def render_year(year: int, archived: set[datetime.date], today: datetime.date,
+                saved_today: bool = False) -> str:
     """A `cal -y` year: 3 months across on wide screens, fewer on narrow ones.
     Every character comes from numbers and month names; no file content."""
     previous = f'<a href="/archive/{year - 1}" title="{year - 1}">&lt;</a>' if year > 1 else " "
     following = f'<a href="/archive/{year + 1}" title="{year + 1}">&gt;</a>' if year < 9999 else " "
-    months = "\n".join(render_month(year, month, archived, today) for month in range(1, 13))
+    months = "\n".join(render_month(year, month, archived, today, saved_today) for month in range(1, 13))
     return (f'<main class="year">\n<pre class="nav">{previous}  {year:04}  {following}</pre>\n'
             f'<div class="months">\n{months}\n</div>\n'
             '<div class="foot"><a href="/">latest plan</a><span>finger @plan.jordanscales.com</span></div>\n'
@@ -215,6 +219,14 @@ def render_feed(root: Path) -> bytes:
             "</channel></rss>\n").encode()
 
 
+def saved_date(file: Path) -> datetime.date | None:
+    """The New York date the live plan was last saved (published), if it exists."""
+    try:
+        return datetime.datetime.fromtimestamp(file.stat().st_mtime, TIMEZONE).date()
+    except OSError:
+        return None
+
+
 def route(root: Path, path: str, today: datetime.date | None = None, accept: str = "") -> tuple[int, str, bytes]:
     path = path.split("?", 1)[0]
     if path == "/feed.xml":
@@ -222,9 +234,7 @@ def route(root: Path, path: str, today: datetime.date | None = None, accept: str
     if path == "/":
         file = root / "plan.txt"
         if "text/html" in accept:
-            try:  # the date it was last saved (published), in New York
-                saved = datetime.datetime.fromtimestamp(file.stat().st_mtime, TIMEZONE).date()
-            except OSError:
+            if (saved := saved_date(file)) is None:
                 return NOT_FOUND
             heading = f"# {long_date(saved)}\n$ finger @plan.jordanscales.com"
             return plan_page(file, title="plan", heading=heading, archive="/archive",
@@ -237,7 +247,8 @@ def route(root: Path, path: str, today: datetime.date | None = None, accept: str
         meta = meta_tags(f"plan · {year:04}", f"Daily snapshots of finger @plan.jordanscales.com in {year:04}.",
                          path.rstrip("/") or "/archive")
         page = PAGE.format(title=f"plan · {year:04}", meta=meta,
-                           body=render_year(year, archived_days(root, year), today))
+                           body=render_year(year, archived_days(root, year), today,
+                                            saved_date(root / "plan.txt") == today))
         return 200, HTML, page.encode()
     elif match := DAY.fullmatch(path):
         try:

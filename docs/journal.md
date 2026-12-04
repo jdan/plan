@@ -287,3 +287,8 @@ Today's calendar cell no longer links to `/`. Only days with a snapshot are
 links, so today stays highlighted but plain until its 23:59 snapshot, then
 links to its day page like any other. The footer's "latest plan" link still
 goes to `/`.
+
+Correction, same day: a plain today was wrong once Jordan had saved that
+morning. Now today links to `/` (title "latest plan") if `plan.txt` was last
+saved on today's New York date, and to its day page once archived; otherwise it
+stays plain.

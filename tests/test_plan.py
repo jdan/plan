@@ -232,6 +232,17 @@ class WebTests(TempDir):
         self.assertIn("<title>plan · 2026</title>", body.decode())
         self.assertIn('<span class="today">3</span>', body.decode())  # no snapshot yet, so no link
 
+    def test_today_links_home_once_saved_today(self):
+        today = datetime.date(2026, 12, 4)
+        self.assertIn('<span class="today"><a href="/" title="latest plan">4</a></span>',
+                      render_month(2026, 12, set(), today, saved_today=True))
+        saved = datetime.datetime(2026, 12, 4, 9, 37, tzinfo=TIMEZONE).timestamp()
+        os.utime(self.public / "plan.txt", (saved, saved))
+        self.assertIn('<span class="today"><a href="/" title="latest plan">4</a></span>',
+                      route(self.public, "/archive", today=today)[2].decode())
+        self.assertIn('<span class="today">5</span>',  # not saved on the 5th yet
+                      route(self.public, "/archive", today=datetime.date(2026, 12, 5))[2].decode())
+
     def test_today_links_to_its_snapshot_once_archived(self):
         today = datetime.date(2026, 12, 1)
         month = render_month(2026, 12, {today}, today)
