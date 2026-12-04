@@ -280,3 +280,10 @@ The homepage now starts with a grey `# <date>` line above the `$ finger` line.
 The date is when `plan.txt` was last saved (its mtime, in New York time), not
 today's date, so an unchanged plan isn't presented as today's. The calendar
 footer link reads "latest plan" (was "today’s plan") for the same reason.
+
+## 2026-12-04 — today has no link until it's archived
+
+Today's calendar cell no longer links to `/`. Only days with a snapshot are
+links, so today stays highlighted but plain until its 23:59 snapshot, then
+links to its day page like any other. The footer's "latest plan" link still
+goes to `/`.

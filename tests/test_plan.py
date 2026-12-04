@@ -230,13 +230,12 @@ class WebTests(TempDir):
         status, _, body = route(self.public, "/archive", today=datetime.date(2026, 12, 3))
         self.assertEqual(status, 200)
         self.assertIn("<title>plan · 2026</title>", body.decode())
-        self.assertIn('<span class="today"><a href="/" title="today">3</a></span>', body.decode())
+        self.assertIn('<span class="today">3</span>', body.decode())  # no snapshot yet, so no link
 
-    def test_today_links_home_even_when_archived(self):
+    def test_today_links_to_its_snapshot_once_archived(self):
         today = datetime.date(2026, 12, 1)
         month = render_month(2026, 12, {today}, today)
-        self.assertIn('<span class="today"><a href="/" title="today">1</a></span>', month)
-        self.assertNotIn('href="/archive/2026/12/01"', month)
+        self.assertIn('<span class="today"><a href="/archive/2026/12/01">1</a></span>', month)
 
     def test_empty_year_has_no_links(self):
         page = self.get("/archive/1999")[2].decode()

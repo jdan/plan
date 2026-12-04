@@ -87,11 +87,9 @@ def render_month(year: int, month: int, archived: set[datetime.date], today: dat
         if day.month != month:
             return "<span></span>"
         number = str(day.day)
-        if day == today:  # today's page is the live plan
-            return f'<span class="today"><a href="/" title="today">{number}</a></span>'
-        if day in archived:
-            return f'<span><a href="/archive/{day:%Y/%m/%d}">{number}</a></span>'
-        return f"<span>{number}</span>"
+        if day in archived:  # only days with a snapshot are links, today included
+            number = f'<a href="/archive/{day:%Y/%m/%d}">{number}</a>'
+        return f'<span class="today">{number}</span>' if day == today else f"<span>{number}</span>"
 
     weeks = calendar.Calendar(firstweekday=6).monthdatescalendar(year, month)
     cells = [f"<span>{name}</span>" for name in ("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa")]

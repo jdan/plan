@@ -62,9 +62,8 @@ kamal-proxy (HTTPS) → plan-web container runs web.py, public dir mounted read-
 - **Web sandbox.** Read-only container as `nobody`, no capabilities, memory/PID
   limits, no request logging. Only `/` and real calendar dates map to files.
   The calendar page is built only from numbers and month names (days with a
-  snapshot become links, today is highlighted in New York time and links
-  to the live plan); it never
-  embeds plan text, and its CSP allows no scripts. For browsers (`Accept:
+  snapshot become links, and today is highlighted in New York time but has
+  no link until its 23:59 snapshot); it never embeds plan text, and its CSP allows no scripts. For browsers (`Accept:
   text/html`), `/` wraps the HTML-escaped plan in the same page under grey lines:
   the date it was last saved (New York), `$ finger @plan.jordanscales.com`,
   and an `# archive` link;
