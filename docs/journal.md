@@ -267,3 +267,9 @@ word) as the description; day pages are `og:type=article` with
 `article:published_time` at 23:59 New York time. Calendar pages get a short
 fixed description. No preview image (the site has none). All values are
 attribute-escaped. Not checked in a real preview (iMessage, Slack, etc.) yet.
+
+## 2026-12-03 — shell prompt on the homepage
+
+The homepage's first grey line is now `$ finger @plan.jordanscales.com`
+instead of `# finger …`, so it reads as a command to type rather than a note.
+Day pages keep `# <date>`; the `# archive` line is unchanged.

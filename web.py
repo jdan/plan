@@ -133,8 +133,9 @@ def linkify(text: str) -> str:
 
 
 def render_plan(text: str, heading: str, archive: str = "/archive") -> str:
-    """The plan under two grey comment lines. `heading` must already be safe HTML."""
-    comments = f'<span class="comment"># {heading}\n# <a href="{archive}">archive</a></span>'
+    """The plan under two grey lines. `heading` is a whole line (with its own
+    `$ ` or `# ` prefix) and must already be safe HTML."""
+    comments = f'<span class="comment">{heading}\n# <a href="{archive}">archive</a></span>'
     return f'<pre class="plan">\n{comments}\n\n{linkify(text.rstrip(chr(10)))}\n</pre>'
 
 
@@ -223,7 +224,7 @@ def route(root: Path, path: str, today: datetime.date | None = None, accept: str
     if path == "/":
         file = root / "plan.txt"
         if "text/html" in accept:
-            return plan_page(file, title="plan", heading="finger @plan.jordanscales.com", archive="/archive",
+            return plan_page(file, title="plan", heading="$ finger @plan.jordanscales.com", archive="/archive",
                              path="/", og_title="plan")
     elif match := YEAR.fullmatch(path):
         today = today or datetime.datetime.now(TIMEZONE).date()
@@ -242,7 +243,7 @@ def route(root: Path, path: str, today: datetime.date | None = None, accept: str
             return NOT_FOUND
         file = day_file(root, day)
         if "text/html" in accept and match.group(4) != ".txt":  # .txt is always plain text
-            return plan_page(file, title=f"plan · {day:%Y-%m-%d}", heading=long_date(day),
+            return plan_page(file, title=f"plan · {day:%Y-%m-%d}", heading=f"# {long_date(day)}",
                              archive=f"/archive/{day:%Y}", path=f"/archive/{day:%Y/%m/%d}",
                              og_title=long_date(day), og_type="article",
                              published=snapshot_moment(day).isoformat())
