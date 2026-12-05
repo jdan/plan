@@ -292,3 +292,15 @@ Correction, same day: a plain today was wrong once Jordan had saved that
 morning. Now today links to `/` (title "latest plan") if `plan.txt` was last
 saved on today's New York date, and to its day page once archived; otherwise it
 stays plain.
+
+## 2026-12-05 — hanging indent for wrapped lines
+
+On narrow screens (~39 columns on a 390px phone) the hard-wrapped plan wrapped
+back to the left margin and lost its list shape. Each plan line on the web page
+is now its own block `<span class="line">` with `--hang` set to its leading
+whitespace plus any list marker (`- `, `* `, `+ `, `•`, `12. `; tabs count as 8;
+capped at 16), and CSS hangs wrapped text under that column with `padding-left`
+and a negative `text-indent`. Each span keeps its newline, so copying and
+unstyled rendering are unchanged. Finger, `.txt`, and the RSS feed are
+untouched. Checked in headless Chrome against the real plan at 390px (inside an
+iframe, since a desktop window can't be that narrow) and 1100px.

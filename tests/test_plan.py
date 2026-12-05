@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 
 from publish import MAX_BYTES, TIMEZONE, archive, validate
 from server import response
-from web import excerpt, linkify, make_server, render_month, render_year, route
+from web import excerpt, linkify, render_line, make_server, render_month, render_year, route
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -169,7 +169,7 @@ class WebTests(TempDir):
             self.assertEqual(reply.headers["Content-Type"], "text/html; charset=utf-8")
             self.assertEqual(reply.headers["Vary"], "Accept")
             page = reply.read().decode()
-        self.assertIn('<span class="comment"># Thursday, December 3, 2026\n$ finger @plan.jordanscales.com\n# <a href="/archive">archive</a></span>\n\nLive &lt;b&gt;plan&lt;/b&gt; &amp; more\n</pre>', page)
+        self.assertIn('<span class="comment"># Thursday, December 3, 2026\n$ finger @plan.jordanscales.com\n# <a href="/archive">archive</a></span>\n\n<span class="line">Live &lt;b&gt;plan&lt;/b&gt; &amp; more\n</span></pre>', page)
         self.assertNotIn("<b>", page)
 
     def test_archived_day_for_browsers(self):
@@ -179,7 +179,7 @@ class WebTests(TempDir):
             page = reply.read().decode()
         self.assertIn("<title>plan · 2026-12-01</title>", page)
         self.assertIn('<span class="comment"># Tuesday, December 1, 2026\n'
-                      '# <a href="/archive/2026">archive</a></span>\n\nDecember first ☕\n</pre>', page)
+                      '# <a href="/archive/2026">archive</a></span>\n\n<span class="line">December first ☕\n</span></pre>', page)
         self.assertNotIn("finger @plan", page.split('<pre class="plan">')[1])
 
     def test_txt_is_always_raw_text(self):
@@ -394,6 +394,18 @@ class OpenGraphTests(TempDir):
         long = excerpt("word " * 100)
         self.assertLessEqual(len(long), 200)
         self.assertTrue(long.endswith("word…"))
+
+
+class RenderLineTests(unittest.TestCase):
+    def test_wrapped_text_hangs_under_its_text(self):
+        for line, hang in [("plain", 0), ("- bullet", 2), ("  - nested", 4), ("  continued", 2),
+                           ("12. numbered", 4), ("\t- tab", 10), ("-5 degrees", 0), (" " * 40 + "x", 16)]:
+            with self.subTest(line=line):
+                style = f' style="--hang:{hang}"' if hang else ""
+                self.assertEqual(render_line(line), f'<span class="line"{style}>{linkify(line)}\n</span>')
+        self.assertEqual(render_line(""), '<span class="line">\n</span>')
+        self.assertIn('<a href="https://x.com">', render_line("- see https://x.com <b>"))
+        self.assertIn("&lt;b&gt;", render_line("- see https://x.com <b>"))
 
 
 class LinkifyTests(unittest.TestCase):

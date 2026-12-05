@@ -29,6 +29,9 @@ FEED_ITEMS = 30
 NOT_FOUND = (404, TEXT, b"Not found.\n")
 
 URL = re.compile(r"https?://[^\s<>\"']+")
+# Leading whitespace plus an optional list marker: where a wrapped line's text resumes.
+HANG = re.compile(r"[ \t]*(?:(?:[-*+•]|\d{1,3}[.)])[ \t]+)?")
+MAX_HANG = 16
 
 PAGE = """<!doctype html>
 <html lang="en">
@@ -46,6 +49,7 @@ body {{ margin: 2rem 1rem; color: var(--fg); background: var(--bg);
 pre {{ font: inherit; margin: 0; }}
 a {{ color: var(--link); }}
 .plan {{ max-width: 80ch; margin: 0 auto; white-space: pre-wrap; overflow-wrap: anywhere; }}
+.line {{ display: block; padding-left: calc(var(--hang, 0) * 1ch); text-indent: calc(var(--hang, 0) * -1ch); }}
 .comment, .comment a {{ color: var(--dim); }}
 .year {{ width: min(64ch, 100%); margin: 0 auto; }}
 .nav {{ text-align: center; margin-bottom: 1.45em; }}
@@ -138,7 +142,17 @@ def render_plan(text: str, heading: str, archive: str = "/archive") -> str:
     """The plan under grey lines. `heading` is whole lines (each with its own
     `$ ` or `# ` prefix) and must already be safe HTML."""
     comments = f'<span class="comment">{heading}\n# <a href="{archive}">archive</a></span>'
-    return f'<pre class="plan">\n{comments}\n\n{linkify(text.rstrip(chr(10)))}\n</pre>'
+    lines = "".join(render_line(line) for line in text.rstrip("\n").split("\n"))
+    return f'<pre class="plan">\n{comments}\n\n{lines}</pre>'
+
+
+def render_line(line: str) -> str:
+    """One plan line as a block with a hanging indent, so when a narrow screen
+    wraps it, the rest lines up under its text instead of the left margin.
+    The newline stays inside, so copied text and unstyled pages are unchanged."""
+    hang = min(len(HANG.match(line).group().expandtabs(8)), MAX_HANG)
+    style = f' style="--hang:{hang}"' if hang else ""
+    return f'<span class="line"{style}>{linkify(line)}\n</span>'
 
 
 def excerpt(text: str, limit: int = 200) -> str:
