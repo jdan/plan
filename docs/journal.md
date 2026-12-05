@@ -304,3 +304,7 @@ and a negative `text-indent`. Each span keeps its newline, so copying and
 unstyled rendering are unchanged. Finger, `.txt`, and the RSS feed are
 untouched. Checked in headless Chrome against the real plan at 390px (inside an
 iframe, since a desktop window can't be that narrow) and 1100px.
+
+Deployed 2026-12-05 as root. The `hetzner` SSH alias now logs in as `jdan`, so
+the admin commands in operations.md use `root@hetzner`. Verified live: the page
+serves the `.line` spans and CSS; Finger and plain-text curl are unchanged.

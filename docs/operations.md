@@ -7,7 +7,7 @@
 | Plan source | `~/.plan` on Jordan's Mac (not in this repository) |
 | Publish-on-save | `~/.config/nvim/plugin/plan.lua`, chezmoi `dot_config/nvim/plugin/plan.lua` |
 | Code and docs | `/Users/jdan/Projects/plan`, private GitHub `jdan/plan` |
-| Administrative SSH alias | `hetzner` (root) |
+| Administrative SSH alias | `hetzner` (logs in as `jdan`; admin uses `root@hetzner`) |
 | Hetzner IPv4 | `204.168.228.117` |
 | Installed, reviewed code | `/opt/plan` |
 | Live plan | `/srv/plan/public/plan.txt` |
@@ -25,10 +25,10 @@ the existing `kamal-proxy` container. It does not change DNS or firewalls, and
 it keeps the live plan and archive. Inspect it before running it.
 
 ```sh
-git archive HEAD | ssh hetzner 'rm -rf /root/plan-install && mkdir -p /root/plan-install && tar -x -C /root/plan-install'
-scp ~/.ssh/id_hetzner.pub hetzner:/root/plan-install/publisher.pub
-ssh hetzner 'sh /root/plan-install/deploy/install.sh /root/plan-install/publisher.pub'
-ssh hetzner 'rm -rf /root/plan-install'
+git archive HEAD | ssh root@hetzner 'rm -rf /root/plan-install && mkdir -p /root/plan-install && tar -x -C /root/plan-install'
+scp ~/.ssh/id_hetzner.pub root@hetzner:/root/plan-install/publisher.pub
+ssh root@hetzner 'sh /root/plan-install/deploy/install.sh /root/plan-install/publisher.pub'
+ssh root@hetzner 'rm -rf /root/plan-install'
 ```
 
 It replaces the publishing authorized key with the one supplied; the private key
@@ -38,7 +38,7 @@ migrations: it removes the old long-running `plan-finger.service`, and it backs
 up then removes the old `/srv/plan/repo.git` Git publishing repository.
 
 To recreate only the web container (for example to pick up a newer
-`python:3.12-alpine` image): `ssh hetzner 'sh /opt/plan/plan-web.sh'`.
+`python:3.12-alpine` image): `ssh root@hetzner 'sh /opt/plan/plan-web.sh'`.
 
 ## DNS and firewall
 
@@ -54,10 +54,10 @@ inspection; don't enable it blindly on a host with existing services.
 finger @plan.jordanscales.com
 curl -i https://plan.jordanscales.com/
 curl -i https://plan.jordanscales.com/archive/2026/12/02
-ssh hetzner 'systemctl --no-pager status plan-finger.socket plan-archive.timer'
-ssh hetzner 'systemctl list-timers plan-archive.timer --no-pager'
-ssh hetzner 'journalctl -u plan-archive -n 20 --no-pager'
-ssh hetzner 'docker ps --filter name=plan-web; docker exec kamal-proxy kamal-proxy list | grep plan'
+ssh root@hetzner 'systemctl --no-pager status plan-finger.socket plan-archive.timer'
+ssh root@hetzner 'systemctl list-timers plan-archive.timer --no-pager'
+ssh root@hetzner 'journalctl -u plan-archive -n 20 --no-pager'
+ssh root@hetzner 'docker ps --filter name=plan-web; docker exec kamal-proxy kamal-proxy list | grep plan'
 ```
 
 `root` queries must not reveal a real account; forwarding must be refused.
@@ -70,7 +70,7 @@ file and save again. If a day's archive is missing or wrong, an administrator
 can rerun the snapshot before midnight New York time:
 
 ```sh
-ssh hetzner 'systemctl start plan-archive.service'
+ssh root@hetzner 'systemctl start plan-archive.service'
 ```
 
 After midnight it would write the new day; fix an older day by writing the file
@@ -82,7 +82,7 @@ under `/srv/plan/public/archive/` as `plan-git` with mode 644.
 the nightly archive. To keep a private copy of the archive on the Mac:
 
 ```sh
-rsync -a hetzner:/srv/plan/public/archive/ ~/plan-archive/
+rsync -a root@hetzner:/srv/plan/public/archive/ ~/plan-archive/
 ```
 
 Code and docs are in Git (`git push origin main` syncs GitHub; nothing deploys
@@ -93,8 +93,8 @@ from GitHub). Don't commit the plan or secrets here.
 To stop serving without deleting anything:
 
 ```sh
-ssh hetzner 'systemctl disable --now plan-finger.socket plan-archive.timer'
-ssh hetzner 'docker exec kamal-proxy kamal-proxy remove plan-web; docker rm -f plan-web'
+ssh root@hetzner 'systemctl disable --now plan-finger.socket plan-archive.timer'
+ssh root@hetzner 'docker exec kamal-proxy kamal-proxy remove plan-web; docker rm -f plan-web'
 ```
 
 Remove the `plan.jordanscales.com` DNS record if retiring the endpoint. Back up

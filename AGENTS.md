@@ -13,7 +13,7 @@ operational decisions in docs/journal.md and docs/operations.md.
 - `git push` only syncs code and docs to GitHub; it publishes and deploys nothing.
 - Server code deployments are explicit administrative actions; follow
   docs/operations.md. Publishing never executes new code.
-- Root SSH uses the existing `hetzner` alias. plan-git@hetzner is a forced
+- Root SSH is `root@hetzner` (the `hetzner` alias alone logs in as `jdan`). plan-git@hetzner is a forced
   command that can only replace the live plan from stdin. Never copy private keys
   or credentials into this project or public output.
 - Leave apex jordanscales.com and all unrelated hosted services alone. Only
