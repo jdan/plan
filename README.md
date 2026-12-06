@@ -45,8 +45,8 @@ indentation) continue under their text. Lines inside ``` or ~~~ fences are left
 alone. Wide characters (CJK, most emoji) count as two columns. The stored plan
 and archive aren't changed. The HTML page wraps itself with CSS, using the
 same list rule. Neovim wraps `~/.plan` the same way as you type
-(`textwidth=80`) and rewraps any line over 80 columns on save, so what you
-save is what's sent.
+(`textwidth=80`) and rewraps any line over 80 columns when you open and save
+it, so what you see is what's sent.
 
 ## How it works
 

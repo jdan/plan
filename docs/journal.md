@@ -350,3 +350,11 @@ since Dec 3, before the settings existed. `plan.lua` now also rewraps on
 `gqq` (one line at a time, so nothing is joined). Checked on a scratch copy of
 the plan by firing only `BufWritePre` (no write, no publish): the result equals
 `wrap.py`'s output exactly.
+
+Second follow-up: still "not working" after reopening. The file hadn't been
+saved since the change, so the save-time rewrap had never run; reopening showed
+the same long lines. `plan.lua` now runs the same rewrap on `BufReadPost` too,
+then clears `modified` (only wrapping differs from disk, and the server wraps
+identically), so `:q` doesn't complain and any save writes the wrapped text.
+Checked headless on a scratch copy: longest line 80, buffer unmodified, `:qa`
+exits cleanly, file untouched.
