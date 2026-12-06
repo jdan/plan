@@ -340,3 +340,13 @@ pointed at a scratch `.plan` (never saved): typed and `gq`-wrapped lines matched
 `wrap.py` byte for byte, and a fenced code line was left alone by `gq` only
 because it wasn't selected. Typing inside a fence in Neovim does still wrap
 at 80.
+
+Follow-up, same day: Jordan reported that Neovim "doesn't seem to wrap". The
+settings were loading, but `textwidth` only wraps where the cursor passes column
+80 while typing, so existing long lines (146 and 88 columns) and edits in the
+middle of a line stayed long. One Neovim session had also had `~/.plan` open
+since Dec 3, before the settings existed. `plan.lua` now also rewraps on
+`BufWritePre`: each line over 80 display columns outside ``` / ~~~ fences gets
+`gqq` (one line at a time, so nothing is joined). Checked on a scratch copy of
+the plan by firing only `BufWritePre` (no write, no publish): the result equals
+`wrap.py`'s output exactly.
