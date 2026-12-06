@@ -9,7 +9,7 @@ https://plan.jordanscales.com/                    the live plan (plain text for 
 https://plan.jordanscales.com/archive             this year as a `cal -y` calendar
 https://plan.jordanscales.com/archive/2026        any year (< and > move between years)
 https://plan.jordanscales.com/archive/2026/12/01  the plan as of 23:59 that day (New York)
-https://plan.jordanscales.com/archive/2026/12/01.txt  that day's raw text, always text/plain
+https://plan.jordanscales.com/archive/2026/12/01.txt  that day's text, always text/plain
 https://plan.jordanscales.com/feed.xml              RSS: the latest 30 snapshots, newest first
 ```
 
@@ -37,6 +37,17 @@ earlier saves during the day are not kept anywhere. If the server is down at
 File rules: UTF-8, at most 64 KiB, not empty, no control characters other than
 newline and tab, no invisible Unicode formatting characters. CRLF is normalized.
 
+**80 columns.** Finger and every plain-text response (`/` for curl, `.txt`, and
+day pages without `Accept: text/html`) wrap lines to 80 columns as they're sent
+(`wrap.py`). Lines break at spaces; a word longer than a line, usually a URL,
+is never cut. List items (`- `, `* `, `12. `, `[x] `, `- [ ] `, or plain
+indentation) continue under their text. Lines inside ``` or ~~~ fences are left
+alone. Wide characters (CJK, most emoji) count as two columns. The stored plan
+and archive aren't changed. The HTML page wraps itself with CSS, using the
+same list rule. Neovim wraps `~/.plan` the same way as you type
+(`textwidth=80`; `gqip` rewraps a paragraph), so what you write is usually
+what's sent.
+
 ## How it works
 
 ```text
@@ -51,7 +62,7 @@ kamal-proxy (HTTPS) → plan-web container runs web.py, public dir mounted read-
 
 - **One validation point.** `publish.py` is the only writer of the live file and
   refuses anything unsafe for a terminal. The archive copies that file; the
-  Finger and web servers just send files.
+  Finger and web servers only read files (and wrap plain text to 80 columns).
 - **Publishing key.** `plan-git` has no password; its root-owned
   `authorized_keys` uses `restrict` and a forced command, so the key can only
   replace the plan. Whatever command the client asks for is ignored.

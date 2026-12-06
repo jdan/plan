@@ -308,3 +308,35 @@ iframe, since a desktop window can't be that narrow) and 1100px.
 Deployed 2026-12-05 as root. The `hetzner` SSH alias now logs in as `jdan`, so
 the admin commands in operations.md use `root@hetzner`. Verified live: the page
 serves the `.line` spans and CSS; Finger and plain-text curl are unchanged.
+
+## 2026-12-06 — wrap to 80 columns
+
+Jordan changed their mind about soft wrapping: Finger and plain text should fit an
+80-column terminal. `wrap.py` (shared by `server.py` and `web.py`) wraps lines
+as they're sent; the stored plan and archive are unchanged, so the HTML page
+and any future change of mind are unaffected.
+
+- 80 rather than 81: an 81-character line wraps on an 80-column terminal, and
+  Neovim's `colorcolumn=81` already marked column 81 as the first one past the
+  limit.
+- Breaks only at spaces. A word longer than a line (a URL) stays whole and
+  overflows, because a split URL can't be copied.
+- Continuations hang under the text after indentation, `- * + •`, `12.`/`3)`,
+  and `[x]`/`[ ]` checkboxes (capped at 16 columns). The web page's CSS hanging
+  indent now uses the same rule, so checkboxes hang there too.
+- ``` and ~~~ fenced blocks aren't wrapped (the live plan had one).
+- Width is terminal columns: East Asian wide/fullwidth characters count as 2,
+  combining marks and ZWJ/VS16 as 0.
+- Finger runs as `python3 -I`, which leaves the script's directory off
+  `sys.path`, so `server.py` and `web.py` add their own directory to import
+  `wrap.py`. The installer installs it, and `plan-web.sh` mounts it read-only
+  into the container next to `web.py`.
+
+Neovim (`plan.lua`, chezmoi): `textwidth=80`, `formatoptions=tqn`, and a
+`formatlistpat` matching the same markers, so typing wraps like the server.
+LazyVim sets `formatexpr` to its formatter, which made `gq` ignore
+`textwidth`; it's cleared for `~/.plan`. Checked in headless Neovim with `HOME`
+pointed at a scratch `.plan` (never saved): typed and `gq`-wrapped lines matched
+`wrap.py` byte for byte, and a fenced code line was left alone by `gq` only
+because it wasn't selected. Typing inside a fence in Neovim does still wrap
+at 80.

@@ -17,7 +17,7 @@ if ! id plan-git >/dev/null 2>&1; then
     useradd --system --create-home --home-dir /srv/plan --shell /bin/sh plan-git
 fi
 install -d -o root -g root -m 755 /opt/plan
-install -o root -g root -m 644 "$base/server.py" "$base/publish.py" "$base/web.py" /opt/plan/
+install -o root -g root -m 644 "$base/server.py" "$base/publish.py" "$base/web.py" "$base/wrap.py" /opt/plan/
 install -o root -g root -m 755 "$base/deploy/plan-web.sh" /opt/plan/
 install -d -o root -g root -m 755 /srv/plan
 install -d -o plan-git -g plan-git -m 755 /srv/plan/public /srv/plan/public/archive

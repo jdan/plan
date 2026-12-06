@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Serve the live plan at /, a `cal -y` style year at /archive[/YYYY], and daily
 snapshots at /archive/YYYY/MM/DD. Plans are HTML for browsers, plain text otherwise;
-/archive/YYYY/MM/DD.txt is always the raw snapshot.
+/archive/YYYY/MM/DD.txt is always plain text. Plain text is wrapped to 80 columns
+(wrap.py); the files themselves are left as written.
 
 Runs in the plan-web container behind kamal-proxy, which terminates TLS.
 Locally: python3 web.py /path/to/public-dir 8000
@@ -18,6 +19,9 @@ import sys
 from xml.sax.saxutils import escape as xml_escape
 from zoneinfo import ZoneInfo
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves it out
+from wrap import hang, wrap  # noqa: E402
+
 TIMEZONE = ZoneInfo("America/New_York")
 YEAR = re.compile(r"/archive(?:/(\d{4}))?/?")
 DAY = re.compile(r"/archive/(\d{4})/(\d{2})/(\d{2})(/|\.txt)?")
@@ -29,9 +33,6 @@ FEED_ITEMS = 30
 NOT_FOUND = (404, TEXT, b"Not found.\n")
 
 URL = re.compile(r"https?://[^\s<>\"']+")
-# Leading whitespace plus an optional list marker: where a wrapped line's text resumes.
-HANG = re.compile(r"[ \t]*(?:(?:[-*+•]|\d{1,3}[.)])[ \t]+)?")
-MAX_HANG = 16
 
 PAGE = """<!doctype html>
 <html lang="en">
@@ -150,8 +151,8 @@ def render_line(line: str) -> str:
     """One plan line as a block with a hanging indent, so when a narrow screen
     wraps it, the rest lines up under its text instead of the left margin.
     The newline stays inside, so copied text and unstyled pages are unchanged."""
-    hang = min(len(HANG.match(line).group().expandtabs(8)), MAX_HANG)
-    style = f' style="--hang:{hang}"' if hang else ""
+    indent = hang(line)
+    style = f' style="--hang:{indent}"' if indent else ""
     return f'<span class="line"{style}>{linkify(line)}\n</span>'
 
 
@@ -278,7 +279,7 @@ def route(root: Path, path: str, today: datetime.date | None = None, accept: str
     else:
         return NOT_FOUND
     try:
-        return 200, TEXT, file.read_bytes()
+        return 200, TEXT, wrap(file.read_bytes().decode("utf-8", "replace")).encode()
     except OSError:  # no snapshot that day
         return NOT_FOUND
 

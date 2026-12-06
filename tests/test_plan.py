@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 
 from publish import MAX_BYTES, TIMEZONE, archive, validate
 from server import response
+from wrap import columns, wrap
 from web import excerpt, linkify, render_line, make_server, render_month, render_year, route
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -127,6 +128,14 @@ class FingerTests(TempDir):
         with redirect_stderr(io.StringIO()):
             self.assertEqual(response(b"plan\n", self.path), b"Plan temporarily unavailable.\r\n")
 
+    def test_long_lines_wrap_at_80_columns(self):
+        words = " ".join(f"word{i}" for i in range(20))
+        self.path.write_text(f"- {words}\n")
+        lines = response(b"\r\n", self.path).decode().split("\r\n")
+        self.assertEqual(lines, ["- " + " ".join(f"word{i}" for i in range(12)),  # 75 columns; word12 would make 82
+                                 "  " + " ".join(f"word{i}" for i in range(12, 20)), ""])
+        self.assertEqual(self.path.read_text(), f"- {words}\n")  # the file itself is untouched
+
     def test_stdin_stdout(self):
         for query, expected in [(b"/W me\r\n", self.expected), (b"plan" * 1000 + b"\n", b"No such public profile.\r\n")]:
             result = subprocess.run(
@@ -181,6 +190,17 @@ class WebTests(TempDir):
         self.assertIn('<span class="comment"># Tuesday, December 1, 2026\n'
                       '# <a href="/archive/2026">archive</a></span>\n\n<span class="line">December first ☕\n</span></pre>', page)
         self.assertNotIn("finger @plan", page.split('<pre class="plan">')[1])
+
+    def test_plain_text_wraps_but_files_do_not_change(self):
+        long = " ".join(f"word{i}" for i in range(20)) + "\n"
+        for name in ["plan.txt", "archive/2026/12/01.txt"]:
+            (self.public / name).write_text(long)
+        first = " ".join(f"word{i}" for i in range(13))  # exactly 80 columns
+        wrapped = (first + "\n" + " ".join(f"word{i}" for i in range(13, 20)) + "\n").encode()
+        for path in ["/", "/archive/2026/12/01", "/archive/2026/12/01.txt"]:
+            with self.subTest(path=path):
+                self.assertEqual(self.get(path), (200, "text/plain; charset=utf-8", wrapped))
+        self.assertEqual((self.public / "archive/2026/12/01.txt").read_text(), long)
 
     def test_txt_is_always_raw_text(self):
         for accept in ["text/html", "*/*", ""]:
@@ -403,9 +423,51 @@ class RenderLineTests(unittest.TestCase):
             with self.subTest(line=line):
                 style = f' style="--hang:{hang}"' if hang else ""
                 self.assertEqual(render_line(line), f'<span class="line"{style}>{linkify(line)}\n</span>')
+        self.assertIn('style="--hang:4"', render_line("[x] checked"))
         self.assertEqual(render_line(""), '<span class="line">\n</span>')
         self.assertIn('<a href="https://x.com">', render_line("- see https://x.com <b>"))
         self.assertIn("&lt;b&gt;", render_line("- see https://x.com <b>"))
+
+
+class WrapTests(unittest.TestCase):
+    WORDS = " ".join(f"word{i}" for i in range(40))  # 278 columns
+
+    def test_short_lines_and_blank_lines_are_unchanged(self):
+        text = "# heading\n\n- item\n  indented   spacing kept\n" + "x" * 80 + "\n"
+        self.assertEqual(wrap(text), text)
+
+    def test_long_lines_break_at_spaces_within_80_columns(self):
+        lines = wrap(self.WORDS).split("\n")
+        self.assertGreater(len(lines), 3)
+        self.assertTrue(all(len(line) <= 80 for line in lines))
+        self.assertEqual(" ".join(lines), self.WORDS)
+        self.assertGreater(len(lines[0]), 74)  # filled greedily, not cut short
+
+    def test_continuations_hang_under_the_text(self):
+        for marker in ["- ", "[x] ", "- [ ] ", "  12. ", "    "]:
+            with self.subTest(marker=marker):
+                first, *rest = wrap(marker + self.WORDS).split("\n")
+                self.assertTrue(first.startswith(marker + "word0 "))
+                for line in rest:
+                    self.assertTrue(line.startswith(" " * len(marker)) and line[len(marker)] != " ", line)
+
+    def test_long_words_are_never_cut(self):
+        url = "https://example.com/" + "a" * 100
+        self.assertEqual(wrap(f"see {url} ok"), f"see\n{url}\nok")
+        self.assertEqual(wrap(url), url)
+
+    def test_fenced_code_is_left_alone(self):
+        code = "```\n" + self.WORDS + "\n```\n~~~py\n" + self.WORDS + "\n~~~\n"
+        self.assertEqual(wrap(code), code)
+        self.assertGreater(wrap(code + self.WORDS).count("\n"), code.count("\n") + 2)  # wrapping resumes
+
+    def test_wide_characters_count_as_two_columns(self):
+        self.assertEqual(columns("日本語"), 6)
+        self.assertEqual(columns("☕ é"), 4)  # é is one column, even if decomposed
+        self.assertEqual(columns("e\u0301"), 1)
+        lines = wrap(" ".join(["日本語"] * 30)).split("\n")
+        self.assertTrue(all(columns(line) <= 80 for line in lines))
+        self.assertEqual(columns(lines[0]), 11 * 6 + 10)  # 11 words fit (76); 12 would be 83
 
 
 class LinkifyTests(unittest.TestCase):
