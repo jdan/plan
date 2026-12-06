@@ -358,3 +358,21 @@ then clears `modified` (only wrapping differs from disk, and the server wraps
 identically), so `:q` doesn't complain and any save writes the wrapped text.
 Checked headless on a scratch copy: longest line 80, buffer unmodified, `:qa`
 exits cleanly, file untouched.
+
+## 2026-12-06 — foldable / tablet widths
+
+Jordan saw the page "zoomed in" with a huge font on an unfolded foldable iPhone.
+Two changes, both CSS only:
+
+- `text-size-adjust: 100%` (and `-webkit-`), so iOS Safari doesn't inflate
+  text on wider layouts. This is the likely cause of the huge font; it can't be
+  reproduced in desktop Chrome and hasn't been checked on the device yet.
+- Above 30rem, `.plan` font size is `clamp(13px, (100vw - 2rem) / 49, 16px)`,
+  so the now hard-wrapped 80-column lines fit without wrapping a second time
+  (80ch ≈ 48.2em in ui-monospace/Menlo). Phones (≤ 30rem) keep 15px and soft
+  wrap with the hanging indent.
+
+Measured in headless Chrome with the plan wrapped by `wrap.py`: no 80-column
+line rewraps at 660, 700, 744, 820 or 1024px (fonts 13, 13.6, 14.5, 16, 16px);
+600px still rewraps some lines at the 13px floor; no horizontal overflow at any
+width; 375px unchanged at 15px.

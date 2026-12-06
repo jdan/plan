@@ -43,7 +43,7 @@ PAGE = """<!doctype html>
 <link rel="alternate" type="application/rss+xml" title="plan" href="/feed.xml">
 {meta}
 <style>
-:root {{ color-scheme: light dark; --fg: #222; --bg: #fff; --dim: #888; --link: #0645ad; }}
+:root {{ -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: light dark; --fg: #222; --bg: #fff; --dim: #888; --link: #0645ad; }}
 @media (prefers-color-scheme: dark) {{ :root {{ --fg: #ddd; --bg: #111; --dim: #777; --link: #8ab4f8; }} }}
 body {{ margin: 2rem 1rem; color: var(--fg); background: var(--bg);
        font: 16px/1.45 ui-monospace, Menlo, Consolas, monospace; }}
@@ -63,6 +63,7 @@ a {{ color: var(--link); }}
 .today a {{ color: inherit; }}
 .foot {{ display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2ch; margin-top: 1.45em; }}
 @media (max-width: 30rem) {{ body {{ font-size: 15px; }} .year {{ font-size: 13px; }} }}
+@media (min-width: 30.01rem) {{ .plan {{ font-size: clamp(13px, (100vw - 2rem) / 49, 16px); }} }}
 </style>
 {body}
 </html>
