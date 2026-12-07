@@ -11,6 +11,7 @@ import tempfile
 import threading
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -253,6 +254,15 @@ class WebTests(TempDir):
         self.assertIn('<span class="today">3</span>', body.decode())  # no snapshot yet, so no link
         self.assertIn('<span class="comment">$ finger @plan.jordanscales.com</span></div>', body.decode())  # footer, grey
 
+    def test_every_page_has_the_calendar_favicon(self):
+        for path in ["/archive", "/archive/2026"]:
+            page = route(self.public, path, today=datetime.date(2026, 12, 7))[2].decode()
+            self.assertIn('<link rel="icon" href="data:image/svg+xml,', page)
+        page = route(self.public, "/", accept="text/html")[2].decode()
+        icon = re.search(r'<link rel="icon" href="([^"]+)">', page).group(1)
+        self.assertIn("\U0001f5d3\ufe0f", urllib.parse.unquote(icon))
+        self.assertNotIn('"', urllib.parse.unquote(icon))  # can't break out of the attribute
+
     def test_today_links_home_once_saved_today(self):
         today = datetime.date(2026, 12, 4)
         self.assertIn('<span class="today"><a href="/" title="latest plan">4</a></span>',
@@ -308,7 +318,7 @@ class WebTests(TempDir):
 
     def test_security_headers(self):
         with urllib.request.urlopen(self.base + "/archive/2026", timeout=5) as reply:
-            self.assertEqual(reply.headers["Content-Security-Policy"], "default-src 'none'; style-src 'unsafe-inline'")
+            self.assertEqual(reply.headers["Content-Security-Policy"], "default-src 'none'; style-src 'unsafe-inline'; img-src data:")
             self.assertEqual(reply.headers["X-Content-Type-Options"], "nosniff")
 
 

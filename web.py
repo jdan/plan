@@ -15,6 +15,7 @@ import html
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import re
+from urllib.parse import quote
 import sys
 from xml.sax.saxutils import escape as xml_escape
 from zoneinfo import ZoneInfo
@@ -31,6 +32,11 @@ RSS = "application/rss+xml; charset=utf-8"
 SITE = "https://plan.jordanscales.com"
 FEED_ITEMS = 30
 NOT_FOUND = (404, TEXT, b"Not found.\n")
+# 🗓️ drawn by each device's own emoji font, inline so there's no file to serve.
+FAVICON = "data:image/svg+xml," + quote(
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>"
+    "<text y='.9em' font-size='90'>\U0001f5d3\ufe0f</text></svg>")
+CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:"
 
 # Common top-level domains for bare links like data.jordanscales.com. Not every
 # TLD: .md .py .rs .sh .pl .js etc. would turn README.md or main.py into links.
@@ -50,6 +56,7 @@ PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <title>{title}</title>
+<link rel="icon" href="{favicon}">
 <link rel="alternate" type="application/rss+xml" title="plan" href="/feed.xml">
 {meta}
 <style>
@@ -196,7 +203,7 @@ def plan_page(file: Path, *, title: str, heading: str, archive: str, path: str, 
     except (OSError, UnicodeError):
         return NOT_FOUND
     meta = meta_tags(og_title, excerpt(text), path, og_type, published)
-    return 200, HTML, PAGE.format(title=title, meta=meta, body=render_plan(text, heading, archive)).encode()
+    return 200, HTML, PAGE.format(favicon=FAVICON, title=title, meta=meta, body=render_plan(text, heading, archive)).encode()
 
 
 def all_archived_days(root: Path) -> list[datetime.date]:
@@ -274,7 +281,7 @@ def route(root: Path, path: str, today: datetime.date | None = None, accept: str
             return NOT_FOUND
         meta = meta_tags(f"plan · {year:04}", f"Daily snapshots of finger @plan.jordanscales.com in {year:04}.",
                          path.rstrip("/") or "/archive")
-        page = PAGE.format(title=f"plan · {year:04}", meta=meta,
+        page = PAGE.format(favicon=FAVICON, title=f"plan · {year:04}", meta=meta,
                            body=render_year(year, archived_days(root, year), today,
                                             saved_date(root / "plan.txt") == today))
         return 200, HTML, page.encode()
@@ -314,7 +321,7 @@ def make_server(root: Path, host: str, port: int) -> ThreadingHTTPServer:
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+            self.send_header("Content-Security-Policy", CSP)
             self.send_header("Cache-Control", "public, max-age=60")
             self.send_header("Vary", "Accept")
             self.end_headers()

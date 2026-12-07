@@ -391,3 +391,12 @@ Applies to the HTML pages and the RSS descriptions.
 
 The calendar footer now reads `$ finger @plan.jordanscales.com`, matching the
 homepage's prompt line, in the same grey (`.comment`) as the plan pages.
+
+## 2026-12-07 — 🗓️ favicon
+
+Every HTML page has `<link rel="icon">` pointing to an inline SVG data URI that
+draws 🗓️ as text, so each device shows its own emoji font and there's no file
+or route to serve. The CSP gained exactly `img-src data:`; everything else is
+still `default-src 'none'` (no scripts, external images, fonts or frames), so
+the page still can't make a visitor's browser contact anything else. Checked in
+headless Chrome: the icon renders at 64px and 16px.
