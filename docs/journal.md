@@ -388,3 +388,6 @@ so `README.md` and `main.py` stay text. A domain right after `@`, `/`, `.`, `:`
 or a word character isn't linked (emails, paths, `ftp://`), nor one followed
 by `.word` (`foo.com.txt`). Same trailing-punctuation trimming as URLs.
 Applies to the HTML pages and the RSS descriptions.
+
+The calendar footer now reads `$ finger @plan.jordanscales.com`, matching the
+homepage's prompt line.
