@@ -400,3 +400,12 @@ or route to serve. The CSP gained exactly `img-src data:`; everything else is
 still `default-src 'none'` (no scripts, external images, fonts or frames), so
 the page still can't make a visitor's browser contact anything else. Checked in
 headless Chrome: the icon renders at 64px and 16px.
+
+Same day, replaced: Jordan wanted a PNG from emoji-data instead of the SVG (which
+draws the device's font, varies by platform, and may not show in Safari).
+`favicon.png` is `img/apple/64/1f5d3-fe0f.png` from `emoji-datasource-apple`
+7.0.2 (the same package Jordan's notes site uses), served at `/favicon.png` and
+`/favicon.ico` (browsers ask for the latter on their own). It's installed in
+`/opt/plan` and mounted read-only next to `web.py`; if it's missing, both paths
+404. Served rather than inlined because base64 would add ~7 KB to every page.
+The CSP is now `img-src 'self'` instead of `data:`: still no external images.

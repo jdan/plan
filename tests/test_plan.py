@@ -11,7 +11,6 @@ import tempfile
 import threading
 import unittest
 import urllib.error
-import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -255,13 +254,14 @@ class WebTests(TempDir):
         self.assertIn('<span class="comment">$ finger @plan.jordanscales.com</span></div>', body.decode())  # footer, grey
 
     def test_every_page_has_the_calendar_favicon(self):
+        tag = '<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">'
         for path in ["/archive", "/archive/2026"]:
-            page = route(self.public, path, today=datetime.date(2026, 12, 7))[2].decode()
-            self.assertIn('<link rel="icon" href="data:image/svg+xml,', page)
-        page = route(self.public, "/", accept="text/html")[2].decode()
-        icon = re.search(r'<link rel="icon" href="([^"]+)">', page).group(1)
-        self.assertIn("\U0001f5d3\ufe0f", urllib.parse.unquote(icon))
-        self.assertNotIn('"', urllib.parse.unquote(icon))  # can't break out of the attribute
+            self.assertIn(tag, route(self.public, path, today=datetime.date(2026, 12, 7))[2].decode())
+        self.assertIn(tag, route(self.public, "/", accept="text/html")[2].decode())
+        png = (ROOT / "favicon.png").read_bytes()
+        self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
+        for path in ["/favicon.png", "/favicon.ico"]:
+            self.assertEqual(route(self.public, path), (200, "image/png", png))
 
     def test_today_links_home_once_saved_today(self):
         today = datetime.date(2026, 12, 4)
@@ -318,7 +318,7 @@ class WebTests(TempDir):
 
     def test_security_headers(self):
         with urllib.request.urlopen(self.base + "/archive/2026", timeout=5) as reply:
-            self.assertEqual(reply.headers["Content-Security-Policy"], "default-src 'none'; style-src 'unsafe-inline'; img-src data:")
+            self.assertEqual(reply.headers["Content-Security-Policy"], "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'")
             self.assertEqual(reply.headers["X-Content-Type-Options"], "nosniff")
 
 
