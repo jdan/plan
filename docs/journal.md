@@ -390,4 +390,4 @@ by `.word` (`foo.com.txt`). Same trailing-punctuation trimming as URLs.
 Applies to the HTML pages and the RSS descriptions.
 
 The calendar footer now reads `$ finger @plan.jordanscales.com`, matching the
-homepage's prompt line.
+homepage's prompt line, in the same grey (`.comment`) as the plan pages.

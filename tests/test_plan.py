@@ -251,7 +251,7 @@ class WebTests(TempDir):
         self.assertEqual(status, 200)
         self.assertIn("<title>plan · 2026</title>", body.decode())
         self.assertIn('<span class="today">3</span>', body.decode())  # no snapshot yet, so no link
-        self.assertIn("<span>$ finger @plan.jordanscales.com</span></div>", body.decode())  # footer
+        self.assertIn('<span class="comment">$ finger @plan.jordanscales.com</span></div>', body.decode())  # footer, grey
 
     def test_today_links_home_once_saved_today(self):
         today = datetime.date(2026, 12, 4)

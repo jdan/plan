@@ -127,7 +127,7 @@ def render_year(year: int, archived: set[datetime.date], today: datetime.date,
     months = "\n".join(render_month(year, month, archived, today, saved_today) for month in range(1, 13))
     return (f'<main class="year">\n<pre class="nav">{previous}  {year:04}  {following}</pre>\n'
             f'<div class="months">\n{months}\n</div>\n'
-            '<div class="foot"><a href="/">latest plan</a><span>$ finger @plan.jordanscales.com</span></div>\n'
+            '<div class="foot"><a href="/">latest plan</a><span class="comment">$ finger @plan.jordanscales.com</span></div>\n'
             "</main>")
 
 
