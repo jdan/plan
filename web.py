@@ -32,7 +32,17 @@ SITE = "https://plan.jordanscales.com"
 FEED_ITEMS = 30
 NOT_FOUND = (404, TEXT, b"Not found.\n")
 
-URL = re.compile(r"https?://[^\s<>\"']+")
+# Common top-level domains for bare links like data.jordanscales.com. Not every
+# TLD: .md .py .rs .sh .pl .js etc. would turn README.md or main.py into links.
+TLDS = ("com org net edu gov mil int io dev app ai co me xyz cool page site blog info "
+        "tv fm gg ly so to social fyi lol wtf zone club art news tech design studio "
+        "uk us ca de fr nl jp eu au nz ch se no fi dk ie es it be at kr")
+# An http(s) URL, or a bare domain (not part of an email, path or longer name)
+# with an optional path.
+URL = re.compile(r"https?://[^\s<>\"']+"
+                 r"|(?<![\w@./:-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+"
+                 rf"(?:{'|'.join(sorted(TLDS.split(), key=len, reverse=True))})"
+                 r"(?![\w-]|\.\w)(?:[/?#][^\s<>\"']*)?", re.IGNORECASE)
 
 PAGE = """<!doctype html>
 <html lang="en">
@@ -122,8 +132,9 @@ def render_year(year: int, archived: set[datetime.date], today: datetime.date,
 
 
 def linkify(text: str) -> str:
-    """HTML-escape plain text, turning http(s) URLs into links. Trailing
-    punctuation and an unmatched closing bracket stay outside the link."""
+    """HTML-escape plain text, turning http(s) URLs and bare domains (linked
+    as https://) into links. Trailing punctuation and an unmatched closing
+    bracket stay outside the link."""
     out, last = [], 0
     for match in URL.finditer(text):
         url = match.group()
@@ -133,8 +144,9 @@ def linkify(text: str) -> str:
         if url.endswith("://"):  # nothing left after trimming
             continue
         start = match.start()
+        href = url if re.match(r"https?://", url, re.IGNORECASE) else "https://" + url
         out.append(html.escape(text[last:start], quote=False))
-        out.append(f'<a href="{html.escape(url)}">{html.escape(url, quote=False)}</a>')
+        out.append(f'<a href="{html.escape(href)}">{html.escape(url, quote=False)}</a>')
         last = start + len(url)
     out.append(html.escape(text[last:], quote=False))
     return "".join(out)

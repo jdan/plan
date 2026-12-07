@@ -483,6 +483,19 @@ class LinkifyTests(unittest.TestCase):
         self.assertEqual(linkify('a&b <i> https://x.com/?a=1&b=2"onclick=1'),
                          'a&amp;b &lt;i&gt; <a href="https://x.com/?a=1&amp;b=2">https://x.com/?a=1&amp;b=2</a>"onclick=1')
 
+    def test_bare_domains_link_as_https(self):
+        self.assertEqual(linkify("my data.jordanscales.com MCP"),
+                         'my <a href="https://data.jordanscales.com">data.jordanscales.com</a> MCP')
+        self.assertEqual(linkify("(github.com/jdan/plan)."),
+                         '(<a href="https://github.com/jdan/plan">github.com/jdan/plan</a>).')
+        self.assertEqual(linkify("x.com?a=1&b=2"), '<a href="https://x.com?a=1&amp;b=2">x.com?a=1&amp;b=2</a>')
+
+    def test_filenames_emails_and_paths_are_not_domains(self):
+        for text in ["README.md", "main.py", "part1.jal", "Node.js", "e.g. this", "v1.2.3", "a .cool domain",
+                     "me@gmail.com", "/srv/plan.com/x", "foo.com.txt", "ftp://x.com", "x.comic"]:
+            with self.subTest(text=text):
+                self.assertNotIn("<a", linkify(text))
+
     def test_only_http_and_https(self):
         for text in ["javascript:alert(1)", "ftp://x.com", "data:text/html,hi", "http://", "https://."]:
             with self.subTest(text=text):

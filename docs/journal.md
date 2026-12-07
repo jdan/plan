@@ -376,3 +376,15 @@ Measured in headless Chrome with the plan wrapped by `wrap.py`: no 80-column
 line rewraps at 660, 700, 744, 820 or 1024px (fonts 13, 13.6, 14.5, 16, 16px);
 600px still rewraps some lines at the 13px floor; no horizontal overflow at any
 width; 375px unchanged at 15px.
+
+## 2026-12-07 — bare domains become links
+
+`linkify` now also links bare domains such as `data.jordanscales.com` or
+`github.com/jdan/plan`, with `https://` as the href (and still only http(s)
+hrefs). Python's stdlib has no public-suffix list, so domains must end in a
+curated list of common TLDs (`TLDS` in web.py). TLDs that double as file
+extensions (`.md`, `.py`, `.rs`, `.sh`, `.pl`, `.js` …) are deliberately absent
+so `README.md` and `main.py` stay text. A domain right after `@`, `/`, `.`, `:`
+or a word character isn't linked (emails, paths, `ftp://`), nor one followed
+by `.word` (`foo.com.txt`). Same trailing-punctuation trimming as URLs.
+Applies to the HTML pages and the RSS descriptions.
