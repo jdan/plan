@@ -43,8 +43,8 @@ day pages without `Accept: text/html`) wrap lines to 80 columns as they're sent
 is never cut. List items (`- `, `* `, `12. `, `[x] `, `- [ ] `, or plain
 indentation) continue under their text. Lines inside ``` or ~~~ fences are left
 alone. Wide characters (CJK, most emoji) count as two columns. The stored plan
-and archive aren't changed. The HTML page wraps itself with CSS, using the
-same list rule. Neovim wraps `~/.plan` the same way as you type
+and archive aren't changed. The HTML page first rejoins lines that were only broken to fit 80 columns
+(`unwrap`), then wraps to the screen with CSS, using the same list rule. Neovim wraps `~/.plan` the same way as you type
 (`textwidth=80`) and rewraps any line over 80 columns when you open and save
 it, so what you see is what's sent.
 

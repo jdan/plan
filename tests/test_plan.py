@@ -16,8 +16,8 @@ import xml.etree.ElementTree as ET
 
 from publish import MAX_BYTES, TIMEZONE, archive, validate
 from server import response
-from wrap import columns, wrap
-from web import excerpt, linkify, render_line, make_server, render_month, render_year, route
+from wrap import columns, unwrap, wrap
+from web import excerpt, linkify, render_line, render_plan, make_server, render_month, render_year, route
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -479,6 +479,32 @@ class WrapTests(unittest.TestCase):
         lines = wrap(" ".join(["日本語"] * 30)).split("\n")
         self.assertTrue(all(columns(line) <= 80 for line in lines))
         self.assertEqual(columns(lines[0]), 11 * 6 + 10)  # 11 words fit (76); 12 would be 83
+
+
+class UnwrapTests(unittest.TestCase):
+    def test_undoes_wrap(self):
+        for text in [" ".join(f"word{i}" for i in range(40)),
+                     "- " + " ".join(f"item{i}" for i in range(30)) + "\n- second item",
+                     "[x] " + " ".join(f"done{i}" for i in range(30)),
+                     "see https://example.com/" + "a" * 90 + " ok then"]:
+            with self.subTest(text=text[:20]):
+                self.assertEqual(unwrap(wrap(text)), text)
+
+    def test_keeps_deliberate_line_breaks(self):
+        for text in ["short line\nnext line", "Check it out:\nhttps://x.com", "a\n\nb",
+                     "x" * 70 + "\n- a new item, not a continuation",
+                     "y" * 79 + "\n  indented, but the line above had no hang"]:
+            with self.subTest(text=text[:20]):
+                self.assertEqual(unwrap(text), text)
+
+    def test_fenced_code_is_never_joined(self):
+        code = "```\n" + "c" * 79 + "\nmore code\n```\n" + "z" * 79 + "\nafter"
+        self.assertEqual(unwrap(code), "```\n" + "c" * 79 + "\nmore code\n```\n" + "z" * 79 + " after")
+
+    def test_web_page_shows_rejoined_lines(self):
+        text = " ".join(f"word{i}" for i in range(20))
+        page = render_plan(wrap(text), "# heading")
+        self.assertIn(f'<span class="line">{text}\n</span>', page)
 
 
 class LinkifyTests(unittest.TestCase):

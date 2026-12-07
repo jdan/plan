@@ -20,7 +20,7 @@ from xml.sax.saxutils import escape as xml_escape
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves it out
-from wrap import hang, wrap  # noqa: E402
+from wrap import hang, unwrap, wrap  # noqa: E402
 
 TIMEZONE = ZoneInfo("America/New_York")
 YEAR = re.compile(r"/archive(?:/(\d{4}))?/?")
@@ -165,7 +165,8 @@ def render_plan(text: str, heading: str, archive: str = "/archive") -> str:
     """The plan under grey lines. `heading` is whole lines (each with its own
     `$ ` or `# ` prefix) and must already be safe HTML."""
     comments = f'<span class="comment">{heading}\n# <a href="{archive}">archive</a></span>'
-    lines = "".join(render_line(line) for line in text.rstrip("\n").split("\n"))
+    # Rejoin lines broken only to fit 80 columns; CSS wraps them to the screen.
+    lines = "".join(render_line(line) for line in unwrap(text.rstrip("\n")).split("\n"))
     return f'<pre class="plan">\n{comments}\n\n{lines}</pre>'
 
 

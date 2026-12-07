@@ -1,7 +1,8 @@
 """Wrap plan text for terminals: Finger and the plain-text web responses.
 
 The stored plan and archive are left exactly as written; this runs as they
-are sent. The HTML page wraps itself with CSS, using the same HANG rule.
+are sent. The HTML page wraps itself with CSS, using the same HANG rule, after
+`unwrap` joins lines that were only broken to fit 80 columns.
 """
 
 import re
@@ -62,4 +63,29 @@ def wrap(text: str, width: int = WIDTH) -> str:
             out.append(line)
         else:
             out.extend(wrap_line(line, width))
+    return "\n".join(out)
+
+
+def unwrap(text: str, width: int = WIDTH) -> str:
+    """Undo 80-column wrapping (by wrap(), or Neovim's textwidth) so a narrow
+    screen can wrap to its own width. A line joins the one before it only if
+    the break must have been forced: its first word wouldn't have fit on the
+    line above, and it continues at the hang indent rather than starting a new
+    item. Short lines, blank lines and fenced code are left as they are."""
+    out, fence, indent, above = [], None, 0, ""
+    for line in text.split("\n"):
+        if match := FENCE.match(line):
+            fence = None if fence == match.group(1) else fence or match.group(1)
+            out.append(line)
+            above = ""
+            continue
+        words = line.split()
+        if (not fence and words and above.strip()
+                and HANG.match(line).group() == " " * indent  # a continuation, not a new item
+                and columns(above) + 1 + columns(words[0]) > width):  # and it couldn't have fit above
+            out[-1] += " " + line.lstrip(" ")
+        else:
+            out.append(line)
+            indent = hang(line)
+        above = "" if fence else line
     return "\n".join(out)

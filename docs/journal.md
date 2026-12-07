@@ -409,3 +409,17 @@ draws the device's font, varies by platform, and may not show in Safari).
 `/opt/plan` and mounted read-only next to `web.py`; if it's missing, both paths
 404. Served rather than inlined because base64 would add ~7 KB to every page.
 The CSP is now `img-src 'self'` instead of `data:`: still no external images.
+
+## 2026-12-07 — unwrap for the web page
+
+Once Neovim saved the plan hard-wrapped at 80 columns, phones (about 40
+columns) wrapped every line again, leaving stubs like "Bullets" or "a" on their
+own lines. The HTML page now runs `wrap.unwrap` first: a line is joined to the
+one above only if that break was forced (its first word wouldn't have fit
+within 80 columns on the line above) and it continues at the hang indent
+rather than starting a new item. Short lines, blank lines and fenced code are
+kept, so deliberate line breaks survive. CSS then wraps to the screen with the
+hanging indent. Finger, `.txt` and the RSS `<pre>` keep the 80-column text.
+
+On the live plan, `wrap(unwrap(plan)) == plan`. Screenshots at 390px and
+1000px in headless Chrome show whole paragraphs reflowing.
