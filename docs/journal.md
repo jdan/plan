@@ -423,3 +423,33 @@ hanging indent. Finger, `.txt` and the RSS `<pre>` keep the 80-column text.
 
 On the live plan, `wrap(unwrap(plan)) == plan`. Screenshots at 390px and
 1000px in headless Chrome show whole paragraphs reflowing.
+
+## 2026-12-08 — Markdown paragraph filling
+
+Jordan found the save-time rewrap's ragged lines annoying: `gqq` on each long
+line split it, but never pulled the next line up, so an edit mid-paragraph left
+a short stub. They asked for Markdown rules instead. `wrap.fill` now treats a
+single line break inside a paragraph or list item as a space and refills the
+whole block; `wrap()` fills to 80 (Finger, `.txt`) and `unwrap()` puts each
+block on one line (HTML; replaces yesterday's forced-break heuristic).
+
+Rules: blank lines separate blocks; a list item starts one, and later lines
+continue it only if indented past its marker (`- `, `12. `; a checkbox is
+content, so `- [x] ` continues at 2 when typed, or 6 as filled). Headings,
+`|` rows, fences, and 4-space indented code (when not continuing a block) stay
+line for line; a trailing two spaces or `\` is a hard break.
+
+That continuation rule is stricter than CommonMark's lazy continuation on
+purpose. The Dec 4 snapshot, written as nested bullets, has a note
+(`  Solutions:`) under a sub-item (`  - with a language…`); CommonMark would
+join them. Compared with the previous wrapping on every snapshot: Dec 2, 3, 5
+unchanged; Dec 4 joins one continuation line ("…iphone duo) Super pleasant…",
+which is lined up under its item); Dec 6 and 7 only refill more evenly.
+
+Neovim now pipes the buffer through `python3 -I -B ~/Projects/plan/wrap.py` on
+`BufReadPost` (then clears `modified`) and `BufWritePre`, applying only the
+changed hunks (`vim.diff` indices) so the cursor and undo stay sensible. If the
+script fails it warns and leaves the text alone. Checked headless with a scratch
+`HOME` (never written): opening a ragged paragraph refilled it, unmodified;
+after appending words, `BufWritePre` produced text that `wrap()` leaves
+unchanged; a typed `  into it` under `- [x]` joins its item.

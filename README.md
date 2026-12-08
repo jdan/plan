@@ -37,16 +37,27 @@ earlier saves during the day are not kept anywhere. If the server is down at
 File rules: UTF-8, at most 64 KiB, not empty, no control characters other than
 newline and tab, no invisible Unicode formatting characters. CRLF is normalized.
 
-**80 columns.** Finger and every plain-text response (`/` for curl, `.txt`, and
-day pages without `Accept: text/html`) wrap lines to 80 columns as they're sent
-(`wrap.py`). Lines break at spaces; a word longer than a line, usually a URL,
-is never cut. List items (`- `, `* `, `12. `, `[x] `, `- [ ] `, or plain
-indentation) continue under their text. Lines inside ``` or ~~~ fences are left
-alone. Wide characters (CJK, most emoji) count as two columns. The stored plan
-and archive aren't changed. The HTML page first rejoins lines that were only broken to fit 80 columns
-(`unwrap`), then wraps to the screen with CSS, using the same list rule. Neovim wraps `~/.plan` the same way as you type
-(`textwidth=80`) and rewraps any line over 80 columns when you open and save
-it, so what you see is what's sent.
+**Markdown paragraphs, 80 columns.** The plan follows Markdown's paragraph
+rules (`wrap.py`): a single line break inside a paragraph or list item is just
+a space, so each is refilled as a whole. Blank lines separate paragraphs; a
+list item (`- `, `* `, `12. `, `[x] `, `- [ ] `) starts a new one, and lines
+indented past its marker continue it. Headings, `|` table rows, ``` / ~~~
+fences and 4-space indented code are kept line for line, and a line ending in
+two spaces or `\` keeps its break.
+
+- Finger and every plain-text response (`/` for curl, `.txt`, day pages
+  without `Accept: text/html`) are filled to 80 columns as they're sent. Lines
+  break at spaces, a word longer than a line (a URL) is never cut,
+  continuations hang under the item's text, and wide characters (CJK, most
+  emoji) count as two columns.
+- The HTML page puts each paragraph on one line and lets CSS wrap it to the
+  screen, with the same hanging indent.
+- Neovim runs the same `wrap.py` on `~/.plan` when you open and save it (and
+  wraps at 80 as you type), so an edit in the middle of a paragraph doesn't
+  leave ragged lines, and what you save is what's sent.
+
+The server never rewrites the stored plan or archive; older snapshots are just
+displayed with the same rules.
 
 ## How it works
 

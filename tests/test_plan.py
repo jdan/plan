@@ -443,8 +443,8 @@ class RenderLineTests(unittest.TestCase):
 class WrapTests(unittest.TestCase):
     WORDS = " ".join(f"word{i}" for i in range(40))  # 278 columns
 
-    def test_short_lines_and_blank_lines_are_unchanged(self):
-        text = "# heading\n\n- item\n  indented   spacing kept\n" + "x" * 80 + "\n"
+    def test_short_blocks_and_blank_lines_are_unchanged(self):
+        text = "# heading\n\n- item\n- another item\n\n" + "x" * 80 + "\n"
         self.assertEqual(wrap(text), text)
 
     def test_long_lines_break_at_spaces_within_80_columns(self):
@@ -490,12 +490,34 @@ class UnwrapTests(unittest.TestCase):
             with self.subTest(text=text[:20]):
                 self.assertEqual(unwrap(wrap(text)), text)
 
-    def test_keeps_deliberate_line_breaks(self):
-        for text in ["short line\nnext line", "Check it out:\nhttps://x.com", "a\n\nb",
-                     "x" * 70 + "\n- a new item, not a continuation",
-                     "y" * 79 + "\n  indented, but the line above had no hang"]:
-            with self.subTest(text=text[:20]):
+    def test_markdown_paragraphs_join(self):
+        self.assertEqual(unwrap("short line\nnext line\n\nnew paragraph"), "short line next line\n\nnew paragraph")
+        self.assertEqual(unwrap("Check it out:\nhttps://x.com"), "Check it out: https://x.com")
+        self.assertEqual(unwrap("- item\n  continued\n    still it\n- next"), "- item continued still it\n- next")
+        self.assertEqual(unwrap("- item\nnot under its text"), "- item\nnot under its text")
+        self.assertEqual(unwrap("- [x] done\n  typed continuation\n      wrapped continuation"),
+                         "- [x] done typed continuation wrapped continuation")
+        self.assertEqual(unwrap("  - sub-item\n  note under the parent\n    - next"),
+                         "  - sub-item\n  note under the parent\n    - next")
+
+    def test_blocks_that_never_join(self):
+        for text in ["# heading\ntext", "text\n## heading", "| a | b |\n| 1 | 2 |", "intro\n- item",
+                     "- [ ] todo\n- [x] done", "    indented code\n    more", "line one  \nline two",
+                     "line one\\\nline two"]:
+            with self.subTest(text=text):
                 self.assertEqual(unwrap(text), text)
+
+    def test_editing_mid_paragraph_refills_it(self):
+        lines = wrap(" ".join(f"word{i}" for i in range(40))).split("\n")
+        lines[0] = lines[0].replace("word3", "word3 a few inserted words here")
+        refilled = wrap("\n".join(lines))
+        self.assertEqual(refilled, wrap(" ".join(lines)))  # no ragged short line after the edit
+        self.assertTrue(all(len(line) <= 80 for line in refilled.split("\n")))
+
+    def test_hard_breaks_survive_refilling(self):
+        text = " ".join(f"word{i}" for i in range(20)) + "  \nnext line"
+        self.assertEqual(wrap(wrap(text)), wrap(text))
+        self.assertTrue(wrap(text).endswith("  \nnext line"))
 
     def test_fenced_code_is_never_joined(self):
         code = "```\n" + "c" * 79 + "\nmore code\n```\n" + "z" * 79 + "\nafter"
