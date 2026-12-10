@@ -6,7 +6,7 @@
 | --- | --- |
 | Plan source | `~/.plan` on Jordan's Mac (not in this repository) |
 | Publish-on-save | `~/.config/nvim/plugin/plan.lua`, chezmoi `dot_config/nvim/plugin/plan.lua` |
-| Code and docs | `/Users/jdan/Projects/plan`, private GitHub `jdan/plan` |
+| Code and docs | `/Users/jdan/Projects/plan`, public GitHub `jdan/plan` (MIT) |
 | Administrative SSH alias | `hetzner` (logs in as `jdan`; admin uses `root@hetzner`) |
 | Hetzner IPv4 | `204.168.228.117` |
 | Installed, reviewed code | `/opt/plan` |

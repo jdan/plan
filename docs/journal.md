@@ -137,7 +137,7 @@ snapshot at 23:59 New York time on the server for now (maybe Git later).
    publish-on-save" rule at Jordan's request. Every save is live immediately.
 3. Retire Git push-to-publish: hooks, the Git-only access script, and
    `/srv/plan/repo.git` (backed up to `/root` first; its main matched local
-   `5753916`). The plan is no longer in this repository. A future Git workflow
+   `5753916`, a pre-rewrite ID; see 2026-12-10). The plan is no longer in this repository. A future Git workflow
    can pipe the file to the same publisher from a hook.
 4. Archive every day at 23:59 America/New_York, even if unchanged, so every
    date has a page. `AccuracySec=1s` because the default 1-minute accuracy could
@@ -453,3 +453,16 @@ script fails it warns and leaves the text alone. Checked headless with a scratch
 `HOME` (never written): opening a ragged paragraph refilled it, unmodified;
 after appending words, `BufWritePre` produced text that `wrap()` leaves
 unchanged; a typed `  into it` under `- [x]` joins its item.
+
+## 2026-12-10 — MIT license, public repository
+
+Added an MIT `LICENSE` (excluding `favicon.png`, Apple's emoji image via
+emoji-data) and made `github.com/jdan/plan` public. Before that, the whole
+history was scanned for keys, tokens and passwords (none; only test fixtures
+and docs matched). 29 early commits had Jordan's personal email as author and
+committer, so the history was rewritten (`git filter-branch --env-filter`,
+emails only) to the GitHub noreply address and force-pushed. Trees and dates
+are unchanged (HEAD's tree hash matched before and after), but every commit ID
+changed: IDs mentioned in older entries (e.g. `5753916`) no longer exist here.
+Visible now, and fine: the Hetzner IP (public via DNS), the server layout, the
+`plan-git` forced-command account, and the first plan from October.
