@@ -125,3 +125,8 @@ python3 web.py /tmp/plan 8000          # http://127.0.0.1:8000/
   [authorized_keys](https://man.openbsd.org/sshd.8#AUTHORIZED_KEYS_FILE_FORMAT),
   [systemd.socket](https://www.freedesktop.org/software/systemd/man/latest/systemd.socket.html),
   [systemd.timer](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html)
+
+## License
+
+[MIT](LICENSE), except `favicon.png`: Apple's 🗓️ emoji image, from
+[emoji-data](https://github.com/iamcal/emoji-data) (`emoji-datasource-apple`).
